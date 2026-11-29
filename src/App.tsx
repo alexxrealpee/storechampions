@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   ChevronRight,
   Flame,
   Percent,
-  RotateCcw,
-  SlidersHorizontal,
   Store,
   TrendingUp,
   Zap,
 } from 'lucide-react';
 import { BrandsSection } from './components/BrandsSection';
 import { CartDrawer } from './components/CartDrawer';
+import { CatalogGallerySection } from './components/CatalogGallerySection';
 import { GamaAltaShowcase } from './components/GamaAltaShowcase';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
@@ -36,19 +36,20 @@ import {
 import { ResilientImage } from './components/ResilientImage';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'discount';
+type AppPage = 'home' | 'catalog';
 
 const STORAGE_CART_KEY = 'sc_colombia_cart_v1';
 const STORAGE_WISHLIST_KEY = 'sc_colombia_wishlist_v1';
 const STORAGE_ORDERS_KEY = 'sc_colombia_orders_v1';
 
 export default function App() {
-  const catalogRef = useRef<HTMLElement>(null);
-
+  const [currentPage, setCurrentPage] = useState<AppPage>(() =>
+    window.location.hash === '#/catalogo' ? 'catalog' : 'home'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategorySegment>('todos');
   const [selectedBrand, setSelectedBrand] = useState<BrandKey | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
-  const [showFiltersPanel, setShowFiltersPanel] = useState(false);
   const [maxPrice, setMaxPrice] = useState<number>(400000);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -108,21 +109,35 @@ export default function App() {
     }
   }, [orders]);
 
-  const scrollToCatalog = () => {
-    catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  useEffect(() => {
+    const handleHashChange = () => {
+      setCurrentPage(window.location.hash === '#/catalogo' ? 'catalog' : 'home');
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const navigateToPage = (page: AppPage) => {
+    setCurrentPage(page);
+    const targetHash = page === 'catalog' ? '#/catalogo' : '#/inicio';
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+    setActiveMobileTab(page === 'catalog' ? 'catalogo' : 'inicio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSelectCategory = (cat: CategorySegment, shouldScroll = true) => {
+  const handleSelectCategory = (cat: CategorySegment, openCatalogPage = true) => {
     setActiveCategory(cat);
-    if (shouldScroll && cat !== 'todos') {
-      setTimeout(() => scrollToCatalog(), 60);
+    if (openCatalogPage) {
+      navigateToPage('catalog');
     }
   };
 
   const handleSelectBrand = (brand: BrandKey | null) => {
     setSelectedBrand(brand);
     if (brand) {
-      setTimeout(() => scrollToCatalog(), 60);
+      navigateToPage('catalog');
     }
   };
 
@@ -145,6 +160,8 @@ export default function App() {
       }
       return [...prev, { product, size, color, quantity: 1 }];
     });
+    setActiveModal(null);
+    setIsCartOpen(true);
   };
 
   const handleUpdateQty = (
@@ -183,36 +200,6 @@ export default function App() {
   const newArrivals = useMemo(() => PRODUCTS.filter((p) => p.isNewArrival), []);
   const flashDeals = useMemo(() => PRODUCTS.filter((p) => p.isFlashDeal), []);
 
-  const isFiltering =
-    activeCategory !== 'todos' ||
-    selectedBrand !== null ||
-    searchQuery.trim().length > 0 ||
-    maxPrice < 400000 ||
-    sortBy !== 'featured';
-
-  const filteredCatalog = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = PRODUCTS.filter((p) => {
-      const matchCategory =
-        activeCategory === 'todos' || p.categories.includes(activeCategory);
-      const matchBrand = !selectedBrand || p.brandKey === selectedBrand;
-      const matchPrice = p.price <= maxPrice;
-      const matchSearch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.subtitle.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q);
-      return matchCategory && matchBrand && matchPrice && matchSearch;
-    });
-
-    if (sortBy === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
-    if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
-    if (sortBy === 'discount')
-      return [...list].sort((a, b) => (b.discountPercent || 0) - (a.discountPercent || 0));
-    return list;
-  }, [activeCategory, selectedBrand, maxPrice, searchQuery, sortBy]);
-
   const resetAllFilters = () => {
     setActiveCategory('todos');
     setSelectedBrand(null);
@@ -227,14 +214,23 @@ export default function App() {
     setActiveMobileTab(tab);
     if (tab === 'inicio') {
       resetAllFilters();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateToPage('home');
     } else if (tab === 'catalogo') {
       setActiveCategory('todos');
-      scrollToCatalog();
+      navigateToPage('catalog');
     } else if (tab === 'marcas') {
-      document.getElementById('marcas')?.scrollIntoView({ behavior: 'smooth' });
+      if (currentPage !== 'home') {
+        navigateToPage('home');
+        setTimeout(() => {
+          document.getElementById('marcas')?.scrollIntoView({ behavior: 'smooth' });
+        }, 80);
+      } else {
+        document.getElementById('marcas')?.scrollIntoView({ behavior: 'smooth' });
+      }
     } else if (tab === 'ofertas') {
-      handleSelectCategory('ofertas', true);
+      setActiveCategory('ofertas');
+      navigateToPage('catalog');
+      setActiveMobileTab('ofertas');
     } else if (tab === 'cuenta') {
       setActiveModal({ type: 'account' });
     }
@@ -246,9 +242,19 @@ export default function App() {
         searchQuery={searchQuery}
         onSearchChange={(val) => {
           setSearchQuery(val);
+          if (val.trim().length > 0 && currentPage !== 'catalog') {
+            navigateToPage('catalog');
+          }
         }}
         activeCategory={activeCategory}
-        onSelectCategory={(cat) => handleSelectCategory(cat, true)}
+        onSelectCategory={(cat) => {
+          if (cat === 'todos') {
+            resetAllFilters();
+            navigateToPage('home');
+          } else {
+            handleSelectCategory(cat, true);
+          }
+        }}
         wishlistCount={wishlistIds.length}
         cartCount={cartCount}
         cartSubtotal={cartSubtotal}
@@ -256,149 +262,85 @@ export default function App() {
         onOpenWishlist={() => setActiveModal({ type: 'wishlist' })}
         onOpenTracking={() => setActiveModal({ type: 'tracking' })}
         onOpenAccount={() => setActiveModal({ type: 'account' })}
-        onOpenFilters={() => {
-          setShowFiltersPanel((v) => !v);
-          scrollToCatalog();
+        onOpenFilters={() => navigateToPage('catalog')}
+        isCatalogPage={currentPage === 'catalog'}
+        onOpenCatalog={() => {
+          setActiveCategory('todos');
+          setSelectedBrand(null);
+          navigateToPage('catalog');
         }}
         onLogoClick={() => {
           resetAllFilters();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          navigateToPage('home');
         }}
       />
 
       {/* Main Content */}
       <main className="w-full md:pt-[116px] flex-1">
-        <HeroSection
-          onExploreCatalog={scrollToCatalog}
-          onOpenWholesale={() => setActiveModal({ type: 'wholesale' })}
-        />
-
-        <BrandsSection
-          selectedBrand={selectedBrand}
-          onSelectBrand={handleSelectBrand}
-          onComingSoonBrand={(brandName) =>
-            setActiveModal({ type: 'coming-soon', brandName })
-          }
-          activeCategory={activeCategory}
-          onSelectCategory={(cat) => handleSelectCategory(cat, false)}
-          onOpenAllBrands={() => setActiveModal({ type: 'all-brands' })}
-        />
-
-        {/* Conditional Filtered Catalog View (shown prominently when user searches, selects a brand, or applies a category filter) */}
-        <section
-          ref={catalogRef}
-          id="catalogo"
-          className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full flex flex-col gap-5"
-        >
-          {/* Optional Price & Sort Toolbar */}
-          {(isFiltering || showFiltersPanel) && (
-            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 border border-border-subtle shadow-xs flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-primary-container">
-                    Catálogo Store Champions
-                  </span>
-                  <h3 className="font-display text-lg sm:text-xl font-extrabold text-on-surface uppercase">
-                    {filteredCatalog.length}{' '}
-                    {filteredCatalog.length === 1 ? 'Referencia encontrada' : 'Referencias encontradas'}
-                  </h3>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowFiltersPanel((v) => !v)}
-                    className="px-3.5 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Filtrar precio</span>
-                  </button>
-
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortOption)}
-                    aria-label="Ordenar catálogo"
-                    className="px-3.5 py-2 rounded-full bg-surface-container text-xs font-bold text-on-surface focus:outline-none cursor-pointer"
-                  >
-                    <option value="featured">Orden: Destacados</option>
-                    <option value="price-asc">Precio: Menor a Mayor</option>
-                    <option value="price-desc">Precio: Mayor a Menor</option>
-                    <option value="discount">Mayor Descuento</option>
-                  </select>
-
-                  {isFiltering && (
-                    <button
-                      type="button"
-                      onClick={resetAllFilters}
-                      className="px-3.5 py-2 rounded-full bg-primary-fixed text-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Limpiar</span>
-                    </button>
-                  )}
-                </div>
+        {currentPage === 'catalog' ? (
+          <div className="flex flex-col">
+            {/* Sub-header Breadcrumb Bar */}
+            <div className="max-w-7xl mx-auto px-4 md:px-6 pt-3 md:pt-5 w-full flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('home')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-card border border-border-subtle hover:border-[#111111] text-xs font-bold text-[#111111] transition-colors cursor-pointer shadow-xs"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Volver al Inicio</span>
+                </button>
+                <span className="hidden sm:inline text-xs font-semibold text-secondary">
+                  Inicio / Galería de Catálogo
+                </span>
               </div>
 
-              {showFiltersPanel && (
-                <div className="pt-3 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 flex-1 max-w-md">
-                    <span className="text-xs font-bold whitespace-nowrap">
-                      Precio máximo:
-                    </span>
-                    <input
-                      type="range"
-                      min={100000}
-                      max={400000}
-                      step={10000}
-                      value={maxPrice}
-                      onChange={(e) => setMaxPrice(Number(e.target.value))}
-                      className="w-full accent-primary-container cursor-pointer"
-                    />
-                    <span className="font-mono text-xs font-bold tabular-nums whitespace-nowrap">
-                      ${(maxPrice / 1000).toFixed(0)}k
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {filteredCatalog.length === 0 ? (
-                <div className="py-10 text-center flex flex-col items-center gap-2">
-                  <p className="font-display font-bold text-base text-on-surface">
-                    No encontramos modelos con esos filtros
-                  </p>
-                  <p className="text-xs text-on-surface-variant">
-                    Prueba ajustando el rango de precio o seleccionando otra categoría.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className="mt-2 px-5 py-2 rounded-full bg-badge-new text-on-primary text-xs font-bold cursor-pointer"
-                  >
-                    Ver todos los modelos
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 pt-2">
-                  {filteredCatalog.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      variant={product.isFlashDeal ? 'flash-deal' : 'standard'}
-                      isWishlisted={wishlistIds.includes(product.id)}
-                      onToggleWishlist={handleToggleWishlist}
-                      onAddToCart={handleAddToCart}
-                      onOpenDetail={(p) => setActiveModal({ type: 'product', product: p })}
-                    />
-                  ))}
-                </div>
-              )}
+              <h1 className="font-display text-sm sm:text-lg font-extrabold uppercase tracking-tight text-[#111111]">
+                Catálogo Completo Store Champions
+              </h1>
             </div>
-          )}
-        </section>
 
-        {/* SECTION 1: Modelos Nuevos (Golden Goose 1.1 & Sneakers) */}
-        {!isFiltering && (
+            <CatalogGallerySection
+              activeCategory={activeCategory}
+              onSelectCategory={(cat) => handleSelectCategory(cat, false)}
+              selectedBrand={selectedBrand}
+              onSelectBrand={(brand) => setSelectedBrand(brand)}
+              searchQuery={searchQuery}
+              maxPrice={maxPrice}
+              onMaxPriceChange={setMaxPrice}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              wishlistIds={wishlistIds}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={handleAddToCart}
+              onOpenDetail={(p) => setActiveModal({ type: 'product', product: p })}
+              onOpenSizeGuide={() => setActiveModal({ type: 'size-guide' })}
+              onResetGlobalFilters={resetAllFilters}
+            />
+          </div>
+        ) : (
           <>
+            <HeroSection
+              onExploreCatalog={() => {
+                setActiveCategory('todos');
+                setSelectedBrand(null);
+                navigateToPage('catalog');
+              }}
+              onOpenWholesale={() => setActiveModal({ type: 'wholesale' })}
+            />
+
+            <BrandsSection
+              selectedBrand={selectedBrand}
+              onSelectBrand={handleSelectBrand}
+              onComingSoonBrand={(brandName) =>
+                setActiveModal({ type: 'coming-soon', brandName })
+              }
+              activeCategory={activeCategory}
+              onSelectCategory={(cat) => handleSelectCategory(cat, true)}
+              onOpenAllBrands={() => setActiveModal({ type: 'all-brands' })}
+            />
+
+            {/* SECTION 1: Modelos Nuevos (Golden Goose 1.1 & Sneakers) */}
             <section className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full flex flex-col gap-5">
               <div className="flex items-end justify-between gap-4">
                 <div>
@@ -610,19 +552,19 @@ export default function App() {
                 ))}
               </div>
             </section>
+
+            <GamaAltaShowcase
+              onExploreGamaAlta={() => handleSelectCategory('gama-alta', true)}
+              onSelectShowcaseBrand={(brandKey) => {
+                if (brandKey === 'balenciaga' || brandKey === 'gucci' || brandKey === 'dior') {
+                  handleSelectCategory('gama-alta', true);
+                } else {
+                  handleSelectBrand(brandKey);
+                }
+              }}
+            />
           </>
         )}
-
-        <GamaAltaShowcase
-          onExploreGamaAlta={() => handleSelectCategory('gama-alta', true)}
-          onSelectShowcaseBrand={(brandKey) => {
-            if (brandKey === 'balenciaga' || brandKey === 'gucci' || brandKey === 'dior') {
-              handleSelectCategory('gama-alta', true);
-            } else {
-              handleSelectBrand(brandKey);
-            }
-          }}
-        />
 
         <TrustAndFooter
           onSelectCategory={(cat) => handleSelectCategory(cat, true)}

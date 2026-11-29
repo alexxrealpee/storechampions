@@ -28,6 +28,8 @@ interface HeaderProps {
   onOpenAccount: () => void;
   onOpenFilters: () => void;
   onLogoClick: () => void;
+  isCatalogPage?: boolean;
+  onOpenCatalog?: () => void;
 }
 
 const DESKTOP_NAV_ITEMS: { id: CategorySegment; label: string; accent?: boolean }[] = [
@@ -53,6 +55,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAccount,
   onOpenFilters,
   onLogoClick,
+  isCatalogPage = false,
+  onOpenCatalog,
 }) => {
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
@@ -214,13 +218,26 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onSelectCategory('todos')}
               className={`px-3.5 py-1 rounded-full text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeCategory === 'todos'
+                !isCatalogPage && activeCategory === 'todos'
                   ? 'bg-badge-new text-on-primary'
                   : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
               }`}
             >
               Inicio
             </button>
+            {onOpenCatalog && (
+              <button
+                type="button"
+                onClick={onOpenCatalog}
+                className={`px-3.5 py-1 rounded-full text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isCatalogPage && activeCategory === 'todos'
+                    ? 'bg-badge-new text-on-primary'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+                }`}
+              >
+                Galería
+              </button>
+            )}
             {DESKTOP_NAV_ITEMS.map((item) => {
               const isActive = activeCategory === item.id;
               return (

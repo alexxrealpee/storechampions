@@ -201,7 +201,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <button
           type="button"
           onClick={handleAdd}
-          className={`w-full py-2.5 px-3 rounded-full text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+          className={`w-full h-9 sm:h-10 px-2.5 sm:px-4 rounded-full text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap cursor-pointer shadow-xs active:scale-[0.98] ${
             justAdded
               ? 'bg-badge-shipping text-on-primary'
               : isFlash
@@ -211,13 +211,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           {justAdded ? (
             <>
-              <Check className="w-4 h-4 shrink-0" />
-              <span>Agregado ({selectedSize})</span>
+              <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="sm:hidden">Listo ({selectedSize})</span>
+              <span className="hidden sm:inline">Agregado ({selectedSize})</span>
             </>
           ) : (
             <>
-              <ShoppingCart className="w-4 h-4 shrink-0" />
-              <span>{isFlash ? 'Añadir al Carrito' : `Comprar (${selectedSize})`}</span>
+              <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              {isFlash ? (
+                <>
+                  <span className="sm:hidden">Agregar</span>
+                  <span className="hidden sm:inline">Añadir al Carrito</span>
+                </>
+              ) : (
+                <span>Comprar ({selectedSize})</span>
+              )}
             </>
           )}
         </button>

@@ -63,6 +63,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuARINVt2QIT21XLMBb5lHWVWKE4_1pK9COe-DUJDNao0XKBQidRVtWpepfnq5UNvmh2rGOi4q6N2TpZFr0d_Hgg5ZZO5cguCJksLZabQjNEPHFM3_Oi9Jg1Ay6J4r-inAXx97WvPuP_9gHnUGML-3SbtO5Tj5DAiz21iiT2yrW9_3Owjhepn5YbVPJgnF8nI-ih7OZWV72mdcYnpmNdSgeSRgvYlvT71EqO2pWAnno',
     sizes: ['36', '37', '38', '39', '40'],
     defaultSize: '37',
+    styleTags: ['Gama Alta 1.1', 'Archivo'],
+    colorway: ['Blanco', 'Azul'],
+    availabilityTag: 'GAMA ALTA 1.1',
     description:
       'Edición Gama Alta 1.1 elaborada en cuero vacuno italiano con acabado vintage artesanal, estrella en gamuza azul marino y talonera plateada. Incluye caja original, cubrepolvo y pasaporte de autenticidad.',
     highlights: [
@@ -91,6 +94,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuCt1uVn7LDTMsBP3RVGSMIwSs_E4EX-Mzr2xBcSHWytFV3ZEewwvciJlZnnVzMNLw8MBgkBpOmkZqLt_tE7XmXyVXHJBTEKtWJ0hKczKlGGwB3EAi8CM4adNbUcgBVD1LPyWDceeK6Z7qXFCyJ7SWUuD2BrcQ_I8vFVZp91ygTcsMcpmv_zlC5vNvcQCZT6yQbjPHG2sdzDOezMsyR8BSSIb2r7A9u9Qj44wW8aX6c',
     sizes: ['36', '37', '38', '39'],
     defaultSize: '37',
+    styleTags: ['Gama Alta 1.1', 'Drop Limitado'],
+    colorway: ['Crema', 'Rosa'],
+    availabilityTag: 'GAMA ALTA 1.1',
     description:
       'Silueta Super-Star en tono crema perlado con contrafuerte rosa metálico, detalles en glitter plateado y suela vulcanizada de desgaste controlado.',
     highlights: [
@@ -119,6 +125,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuBrHsDfer-B83sx-DqQqA4-etZLcBsSKQ6fn6_UXQi4MefwZq30sVfFI7z4CnadN5P7k8lpgPLWnD2rkBqWTmVWEgYARmOjo27-3PAlOBqyDz5y_q6huDJ8dZdPIX-L4z3dQYtduxSU-OIOwaN9xvysCCR9Q7B53ay8oeb1YAtkKUd9YZxWb9ZD4cn8piqi0ErwKZaTsFrTAnkkBzPJJB9fax9cD7kbNwAdfmBNpV8',
     sizes: ['37', '38', '39', '40'],
     defaultSize: '38',
+    styleTags: ['Gama Alta 1.1', 'Archivo'],
+    colorway: ['Blanco', 'Rojo'],
+    availabilityTag: 'ÚLTIMOS PARES',
     description:
       'El clásico más buscado de la colección: cuero blanco mate con estrella en gamuza rojo carmesí y lengüeta marcada. Versátil para looks urbanos y casuales.',
     highlights: [
@@ -147,6 +156,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuDzOZT9ufh1LS1ruI4Ccr6aOaJidU3Cz0Y_x6oGwNzwLycjxFWvVQnm0zDUwTQIgWtYxzlJ9Bm-zst6cwM-YtzxzLg7EIZz-EfJEt-nYQMqu4JdPVPQ0kq-RsTKb-PQncGzhyPROlkzBQ8klStTRzAc_4_advTAd3GBZBFnOuaUwbyEP3-VISSz7_YRrMDFtBSlB7mhxKTy-lLFtTdRJLLvHaTvZnoHKe-2OANbp98',
     sizes: ['36', '37', '38', '39', '40'],
     defaultSize: '38',
+    styleTags: ['Gama Alta 1.1', 'Baloncesto'],
+    colorway: ['Blanco', 'Azul', 'Negro'],
+    availabilityTag: 'GAMA ALTA 1.1',
     description:
       'Silueta Ball Star en gamuza azul medianoche combinada con paneles en cuero napa blanco y talón en contraste negro texturizado.',
     highlights: [
@@ -179,6 +191,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuDG-hn-olFD9pVr0yN2gYwoTBfSlRj5nK7VrfOi45QfzKj_jx_x3OcV3qRuroJzdZmOfqo-yWPTqeoHPCcwxuJvi1EaQP654gzOXgOtASU4Kq9pkdallB8F0XqLxc8VtWQ0vDwDoDIOiQmNqqDSZlQ_wt6skCg-9N9ow20H3hDEJJY9GGorjTLt-NgvJskWhFNjlolOFcF6FxHAlydQI7PIGUD8EYDoRHApmph8Xs8',
     sizes: ['36', '37', '38', '39'],
     defaultSize: '36',
+    styleTags: ['Drop Limitado', 'Archivo'],
+    colorway: ['Negro', 'Blanco'],
+    availabilityTag: 'ESENCIAL',
     description:
       'Diseño urbano estilizado inspirado en el ballet contemporáneo. Correa superior ajustable, perfil bajo ultraligero y las icónicas tres franjas en contraste.',
     highlights: [
@@ -209,6 +224,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuCdlSoCTw7Bpj3HpVF4amt3AtyzNf4aNnzsOmxKfoLLzktisMHO-vgpB-KLPWS4Ir_CBEatVGJnP4nBotGps_J_XjSaYtFy6flFNGEdEQ9ajjfcDIFFj5dnyREn6ABQs-fhpDnTK9QVvDdggNbhWTECnpZ-RmRbkG_3ySXMmhOoq9yFBlSTbD0b6LZOBn1jaVhxYe2Wfw8jktS0y2R1xYHqCTi88hMCGwiQ9x-lWIk',
     sizes: ['36', '37', '38', '39'],
     defaultSize: '37',
+    styleTags: ['Running', 'Archivo'],
+    colorway: ['Crema', 'Blanco'],
+    availabilityTag: 'ESENCIAL',
     description:
       'Silueta runner retro de los años 70 en gamuza suave tono crema con cordones tipo cinta y suela caramelo de perfil delgado.',
     highlights: [
@@ -239,6 +257,9 @@ export const PRODUCTS: Product[] = [
       'https://lh3.googleusercontent.com/aida-public/AB6AXuAHbu53ZNw1uwzw7hGc582PyhUBtlQvXaofh75bGnZ60yyVMumVEzrU7iH3HHLIuz8Ig2bqKzxl9DYsS5euFqXkI6et2PM4NwIwvuoXHZk_BShlioCbAny4CFwGLtCgn6nyr1AS_59ds5FN5S2IT3toTTrddc-ehLnZVD6XFACi8E-5jYelD9xqJsFwCqzyKz5r80qkTigRomTpNlG4k7Ohr26cJOkHVpGIOomkK8Q',
     sizes: ['36', '37', '38', '39'],
     defaultSize: '38',
+    styleTags: ['Archivo', 'Drop Limitado'],
+    colorway: ['Rojo', 'Blanco'],
+    availabilityTag: 'ÚLTIMOS PARES',
     description:
       'Clásico Handball Spezial en gamuza rojo escarlata con franjas blancas dentadas y suela color caramelo. Tendencia absoluta de moda urbana.',
     highlights: [
@@ -275,6 +296,9 @@ export const PRODUCTS: Product[] = [
       { name: 'Negro', hex: '#111111' },
       { name: 'Gris Oscuro', hex: '#52525B' },
     ],
+    styleTags: ['Streetwear', 'Drop Limitado'],
+    colorway: ['Crema', 'Blanco', 'Negro', 'Gris'],
+    availabilityTag: 'ESENCIAL',
     description:
       'Camiseta sin mangas corte boxy drop-shoulder confeccionada en algodón pesado de 260 gramos. Cuello acanalado grueso y caída estructurada para entrenamiento o outfit urbano.',
     highlights: [
@@ -303,6 +327,9 @@ export const PRODUCTS: Product[] = [
     image: '/src/assets/images/sneaker_nike_dunk_panda_1795912824759.jpg',
     sizes: ['37', '38', '39', '40', '41', '42', '43'],
     defaultSize: '40',
+    styleTags: ['Baloncesto', 'Archivo'],
+    colorway: ['Negro', 'Blanco'],
+    availabilityTag: 'ESENCIAL',
     description:
       'El referente indiscutible del streetwear en Colombia. Capellada en cuero liso bicromático negro y blanco con puntera microperforada y suela moteada de tracción duradera.',
     highlights: [
@@ -327,6 +354,9 @@ export const PRODUCTS: Product[] = [
     image: '/src/assets/images/sneaker_jordan_retro_4_1795912826026.jpg',
     sizes: ['39', '40', '41', '42', '43'],
     defaultSize: '41',
+    styleTags: ['Baloncesto', 'Drop Limitado'],
+    colorway: ['Blanco', 'Rojo', 'Negro'],
+    availabilityTag: 'ÚLTIMOS PARES',
     description:
       'Silueta icónica de baloncesto retro en cuero granulado blanco, refuerzos en negro mate y acentos en rojo carmesí con cámara de aire visible en el talón.',
     highlights: [
@@ -353,6 +383,9 @@ export const PRODUCTS: Product[] = [
     image: '/src/assets/images/sneaker_new_balance_9060_1795912826049.jpg',
     sizes: ['36', '37', '38', '39', '40', '41', '42'],
     defaultSize: '39',
+    styleTags: ['Running', 'Archivo'],
+    colorway: ['Gris', 'Crema'],
+    availabilityTag: 'ESENCIAL',
     description:
       'Estética chunky futurista con paneles superpuestos en gamuza gris y malla abierta transpirable. Entresuela esculpida de doble densidad para jornadas largas.',
     highlights: [
@@ -377,6 +410,9 @@ export const PRODUCTS: Product[] = [
     image: '/src/assets/images/sneaker_on_cloud_monster_1795912827146.jpg',
     sizes: ['37', '38', '39', '40', '41', '42', '43'],
     defaultSize: '40',
+    styleTags: ['Running', 'Trail'],
+    colorway: ['Blanco', 'Gris'],
+    availabilityTag: 'ESENCIAL',
     description:
       'Ingeniería suiza con cápsulas CloudTec de máxima amortiguación, upper en tejido técnico ultraligero y pisada explosiva para running urbano o uso diario.',
     highlights: [
@@ -401,6 +437,9 @@ export const PRODUCTS: Product[] = [
     image: '/src/assets/images/sneaker_lv_trainer_1_1_1795912827265.jpg',
     sizes: ['39', '40', '41', '42', '43'],
     defaultSize: '41',
+    styleTags: ['Gama Alta 1.1', 'Baloncesto', 'Drop Limitado'],
+    colorway: ['Blanco', 'Negro'],
+    availabilityTag: 'GAMA ALTA 1.1',
     description:
       'Edición de lujo Gama Alta 1.1 en cuero becerro blanco y paneles grabados en negro obsidiana. Suela robusta de caucho bicolor con detalles exactos de pasarela.',
     highlights: [
@@ -427,6 +466,9 @@ export const PRODUCTS: Product[] = [
     image: '/src/assets/images/sneaker_puma_suede_xl_1795912827680.jpg',
     sizes: ['36', '37', '38', '39', '40', '41', '42'],
     defaultSize: '39',
+    styleTags: ['Streetwear', 'Archivo'],
+    colorway: ['Negro', 'Blanco'],
+    availabilityTag: 'ESENCIAL',
     description:
       'Inspiración skate de los 2000 con lengüeta acolchada XL, cordones anchos blancos y gamuza negra de alta resistencia sobre suela vulcanizada blanca.',
     highlights: [

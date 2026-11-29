@@ -56,6 +56,9 @@ export interface Product {
   sizes: string[];
   defaultSize: string;
   colors?: ColorOption[];
+  styleTags?: string[];
+  colorway?: string[];
+  availabilityTag?: 'ESENCIAL' | 'ÚLTIMOS PARES' | 'GAMA ALTA 1.1';
   description: string;
   highlights: string[];
 }
