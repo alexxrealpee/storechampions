@@ -1,0 +1,6 @@
+{
+  "name": "Store Champions Colombia",
+  "description": "Tienda oficial de sneakers exclusivos, calzado importado, streetwear y colección Gama Alta 1.1 en Colombia con envíos nacionales y pago contraentrega.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

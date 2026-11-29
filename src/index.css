@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-surface: #fbf8ff;
+  --color-surface-bg: #f9fafb;
+  --color-surface-card: #ffffff;
+  --color-surface-container: #eeedf7;
+  --color-surface-container-low: #f4f2fd;
+  --color-surface-container-high: #e8e7f1;
+  --color-surface-container-highest: #e3e1ec;
+  --color-surface-variant: #e3e1ec;
+  --color-on-surface: #1a1b22;
+  --color-on-background: #1a1b22;
+  --color-on-surface-variant: #5c403f;
+  --color-secondary: #5f5e5e;
+  --color-primary: #9e001f;
+  --color-primary-container: #c8102e;
+  --color-primary-fixed: #ffdad8;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #ffdad8;
+  --color-badge-new: #111111;
+  --color-badge-discount: #c8102e;
+  --color-badge-shipping: #059669;
+  --color-border-subtle: #e5e7eb;
+  --color-inverse-surface: #2f3038;
+  --color-whatsapp-green: #25d366;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    overscroll-behavior-y: none;
+  }
+
+  h1, h2, h3, h4, h5, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

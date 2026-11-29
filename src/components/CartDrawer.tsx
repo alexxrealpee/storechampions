@@ -1,0 +1,520 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  CreditCard,
+  MessageCircle,
+  Minus,
+  PackageCheck,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react';
+import { COLOMBIAN_CITIES, COURIERS } from '../data/catalog';
+import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
+import { buildWhatsAppUrl, formatCOP, generateOrderCode } from '../utils/format';
+import { ResilientImage } from './ResilientImage';
+
+interface CartDrawerProps {
+  isOpen: boolean;
+  items: CartItem[];
+  onClose: () => void;
+  onUpdateQty: (productId: string, size: string, color: string | undefined, delta: number) => void;
+  onRemoveItem: (productId: string, size: string, color: string | undefined) => void;
+  onClearCart: () => void;
+  onOrderCreated: (order: OrderRecord) => void;
+  onTrackOrder: (orderId: string) => void;
+}
+
+const FREE_SHIPPING_THRESHOLD = 250000;
+const STANDARD_SHIPPING = 15000;
+
+export const CartDrawer: React.FC<CartDrawerProps> = ({
+  isOpen,
+  items,
+  onClose,
+  onUpdateQty,
+  onRemoveItem,
+  onClearCart,
+  onOrderCreated,
+  onTrackOrder,
+}) => {
+  const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
+  const [customerName, setCustomerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('Bogotá D.C.');
+  const [address, setAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Contraentrega');
+  const [courier, setCourier] = useState('Servientrega');
+  const [formError, setFormError] = useState('');
+  const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
+
+  if (!isOpen) return null;
+
+  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING;
+  const total = subtotal + shippingCost;
+  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  const freeShippingProgress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
+
+  const handleClose = () => {
+    if (step === 'confirmed') {
+      setStep('cart');
+      setConfirmedOrder(null);
+    }
+    onClose();
+  };
+
+  const handleConfirmOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerName.trim() || !phone.trim() || !address.trim()) {
+      setFormError('Por favor completa nombre, WhatsApp y dirección de entrega.');
+      return;
+    }
+    setFormError('');
+
+    const newOrder: OrderRecord = {
+      id: generateOrderCode(),
+      createdAt: 'Hoy · Recién confirmado',
+      customerName: customerName.trim(),
+      phone: phone.trim(),
+      city,
+      address: address.trim(),
+      paymentMethod,
+      courier,
+      items: items.map((i) => ({
+        productId: i.product.id,
+        name: i.product.name,
+        size: i.size,
+        color: i.color,
+        quantity: i.quantity,
+        unitPrice: i.product.price,
+      })),
+      subtotal,
+      shippingCost,
+      total,
+      statusStep: 0,
+      estimatedDelivery:
+        city === 'Bogotá D.C.' || city === 'Medellín'
+          ? '24 horas hábiles'
+          : '24 – 48 horas hábiles',
+    };
+
+    onOrderCreated(newOrder);
+    onClearCart();
+    setConfirmedOrder(newOrder);
+    setStep('confirmed');
+  };
+
+  const whatsappSummary = confirmedOrder
+    ? `Hola Store Champions! Acabo de generar mi pedido ${confirmedOrder.id} para ${confirmedOrder.city} (${confirmedOrder.paymentMethod}) por ${formatCOP(
+        confirmedOrder.total
+      )}. Productos: ${confirmedOrder.items
+        .map((i) => `${i.quantity}x ${i.name} Talla ${i.size}`)
+        .join(', ')}.`
+    : `Hola Store Champions! Quiero confirmar mi carrito por WhatsApp: ${items
+        .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
+        .join(', ')} (Total ${formatCOP(total)}).`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-xs"
+      onClick={handleClose}
+    >
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Carrito de compras"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-surface-card h-full shadow-2xl flex flex-col justify-between"
+      >
+        {/* Drawer Header */}
+        <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            {step === 'checkout' && (
+              <button
+                type="button"
+                onClick={() => setStep('cart')}
+                aria-label="Volver al carrito"
+                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
+            <ShoppingBag className="w-5 h-5 text-primary-container" />
+            <h2 className="font-display text-base font-extrabold uppercase text-on-surface">
+              {step === 'cart'
+                ? 'Tu Carrito'
+                : step === 'checkout'
+                  ? 'Finalizar Pedido'
+                  : 'Pedido Confirmado'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Cerrar carrito"
+            className="w-9 h-9 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Drawer Body */}
+        <div className="flex-1 overflow-y-auto p-5">
+          {step === 'confirmed' && confirmedOrder ? (
+            <div className="flex flex-col gap-4 py-2">
+              <div className="bg-surface-container-low rounded-2xl p-5 text-center flex flex-col items-center gap-2">
+                <div className="w-12 h-12 rounded-full bg-badge-shipping/15 text-badge-shipping flex items-center justify-center">
+                  <PackageCheck className="w-7 h-7" />
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-badge-shipping">
+                  Orden Registrada
+                </span>
+                <h3 className="font-display text-xl font-extrabold text-on-surface">
+                  Guía #{confirmedOrder.id}
+                </h3>
+                <p className="text-xs text-on-surface-variant">
+                  Entrega estimada en {confirmedOrder.city}:{' '}
+                  <strong className="text-on-surface">{confirmedOrder.estimatedDelivery}</strong>
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-border-subtle p-4 flex flex-col gap-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-on-surface-variant">Cliente</span>
+                  <span className="font-bold text-on-surface">{confirmedOrder.customerName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-on-surface-variant">Dirección</span>
+                  <span className="font-semibold text-on-surface text-right max-w-[60%]">
+                    {confirmedOrder.address}, {confirmedOrder.city}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-on-surface-variant">Método de pago</span>
+                  <span className="font-bold text-on-surface">{confirmedOrder.paymentMethod}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-on-surface-variant">Transportadora</span>
+                  <span className="font-bold text-on-surface">{confirmedOrder.courier}</span>
+                </div>
+                <div className="border-t border-border-subtle pt-2 mt-1 flex justify-between text-sm font-extrabold">
+                  <span>Total a pagar</span>
+                  <span className="tabular-nums text-primary-container">
+                    {formatCOP(confirmedOrder.total)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = confirmedOrder.id;
+                    handleClose();
+                    onTrackOrder(id);
+                  }}
+                  className="w-full py-3 rounded-full bg-badge-new text-on-primary font-bold text-sm cursor-pointer hover:opacity-90"
+                >
+                  Rastrear mi Pedido ({confirmedOrder.id})
+                </button>
+                <a
+                  href={buildWhatsAppUrl(whatsappSummary)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-bold text-sm flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4 text-badge-shipping" />
+                  <span>Enviar comprobante por WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center gap-3 py-12">
+              <div className="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant">
+                <ShoppingBag className="w-8 h-8" />
+              </div>
+              <h3 className="font-display text-lg font-bold text-on-surface">
+                Tu carrito está vacío
+              </h3>
+              <p className="text-sm text-on-surface-variant max-w-xs">
+                Agrega tus sneakers favoritos o prendas oversize. Envío gratis en compras desde{' '}
+                <strong className="text-on-surface">$250.000 COP</strong>.
+              </p>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="mt-2 px-6 py-2.5 rounded-full bg-badge-new text-on-primary text-sm font-bold cursor-pointer"
+              >
+                Explorar Catálogo
+              </button>
+            </div>
+          ) : step === 'cart' ? (
+            <div className="flex flex-col gap-4">
+              {/* Free shipping progress */}
+              <div className="bg-surface-container-low rounded-xl p-3.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-on-surface mb-2">
+                  <Truck className="w-4 h-4 text-badge-shipping shrink-0" />
+                  {remainingForFreeShipping === 0 ? (
+                    <span className="text-badge-shipping font-bold">
+                      ¡Tienes Envío Gratis asegurado a toda Colombia!
+                    </span>
+                  ) : (
+                    <span>
+                      Te faltan{' '}
+                      <strong className="tabular-nums">{formatCOP(remainingForFreeShipping)}</strong>{' '}
+                      para Envío Gratis
+                    </span>
+                  )}
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                  <div
+                    className="h-full bg-badge-shipping transition-all duration-300"
+                    style={{ width: `${freeShippingProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Cart Items */}
+              <div className="flex flex-col gap-3">
+                {items.map((item) => (
+                  <div
+                    key={`${item.product.id}-${item.size}-${item.color || ''}`}
+                    className="flex gap-3 p-3 rounded-2xl border border-border-subtle bg-surface-card"
+                  >
+                    <ResilientImage
+                      src={item.product.image}
+                      alt={item.product.name}
+                      className="w-20 h-20 rounded-xl object-cover shrink-0 bg-surface-container"
+                    />
+                    <div className="flex-1 min-w-0 flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="font-display text-xs font-bold text-on-surface uppercase truncate">
+                            {item.product.name}
+                          </h4>
+                          <p className="text-[11px] text-on-surface-variant mt-0.5">
+                            Talla {item.size}
+                            {item.color ? ` · ${item.color}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveItem(item.product.id, item.size, item.color)}
+                          aria-label={`Eliminar ${item.product.name}`}
+                          className="text-on-surface-variant hover:text-badge-discount p-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <div className="flex items-center gap-1.5 bg-surface-container rounded-lg p-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateQty(item.product.id, item.size, item.color, -1)
+                            }
+                            aria-label="Disminuir cantidad"
+                            className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-surface-card cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="w-6 text-center text-xs font-bold tabular-nums">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateQty(item.product.id, item.size, item.color, 1)
+                            }
+                            aria-label="Aumentar cantidad"
+                            className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-surface-card cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <span className="font-display text-sm font-extrabold text-on-surface tabular-nums">
+                          {formatCOP(item.product.price * item.quantity)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <form id="checkout-form" onSubmit={handleConfirmOrder} className="flex flex-col gap-4">
+              {formError && (
+                <div className="p-3 rounded-xl bg-primary-fixed text-primary text-xs font-semibold">
+                  {formError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-on-surface mb-1">
+                  Nombre completo
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Ej. Laura Gómez"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-on-surface mb-1">
+                  Celular / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Ej. +57 310 555 1234"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-on-surface mb-1">
+                    Ciudad / Destino
+                  </label>
+                  <select
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                  >
+                    {COLOMBIAN_CITIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-on-surface mb-1">
+                    Transportadora
+                  </label>
+                  <select
+                    value={courier}
+                    onChange={(e) => setCourier(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                  >
+                    {COURIERS.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-on-surface mb-1">
+                  Dirección exacta (Barrio / Apto)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Ej. Cra 15 #82-40 Apto 302, Antiguo Country"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                />
+              </div>
+
+              <div>
+                <span className="block text-xs font-bold text-on-surface mb-2">
+                  Método de Pago
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['Contraentrega', 'PSE', 'PayU', 'Efecty / Baloto'] as PaymentMethod[]).map(
+                    (method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPaymentMethod(method)}
+                        className={`p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
+                          paymentMethod === method
+                            ? 'bg-badge-new text-on-primary border-badge-new'
+                            : 'bg-surface-container-low text-on-surface border-border-subtle hover:bg-surface-container'
+                        }`}
+                      >
+                        <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{method}</span>
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Drawer Footer */}
+        {items.length > 0 && step !== 'confirmed' && (
+          <div className="p-5 border-t border-border-subtle bg-surface-container-low flex flex-col gap-3">
+            <div className="flex flex-col gap-1 text-xs">
+              <div className="flex justify-between text-on-surface-variant">
+                <span>Subtotal</span>
+                <span className="tabular-nums font-semibold text-on-surface">
+                  {formatCOP(subtotal)}
+                </span>
+              </div>
+              <div className="flex justify-between text-on-surface-variant">
+                <span>Envío Nacional</span>
+                <span className="tabular-nums font-bold text-badge-shipping">
+                  {shippingCost === 0 ? 'GRATIS' : formatCOP(shippingCost)}
+                </span>
+              </div>
+              <div className="flex justify-between text-base font-extrabold text-on-surface pt-1.5 border-t border-border-subtle mt-1">
+                <span>Total</span>
+                <span className="tabular-nums">{formatCOP(total)}</span>
+              </div>
+            </div>
+
+            {step === 'cart' ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep('checkout')}
+                  className="w-full py-3 rounded-full bg-primary-container text-on-primary font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Finalizar Compra ({formatCOP(total)})</span>
+                </button>
+                <a
+                  href={buildWhatsAppUrl(whatsappSummary)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 rounded-full bg-surface-card border border-border-subtle text-on-surface font-bold text-xs flex items-center justify-center gap-2 hover:bg-surface-container"
+                >
+                  <MessageCircle className="w-4 h-4 text-badge-shipping" />
+                  <span>Pedir por WhatsApp Directo</span>
+                </a>
+              </div>
+            ) : (
+              <button
+                type="submit"
+                form="checkout-form"
+                className="w-full py-3 rounded-full bg-badge-new text-on-primary font-bold text-sm hover:opacity-90 cursor-pointer"
+              >
+                Confirmar Pedido · {formatCOP(total)}
+              </button>
+            )}
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+};

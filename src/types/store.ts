@@ -1,0 +1,120 @@
+export type CategorySegment =
+  | 'todos'
+  | 'hombre'
+  | 'dama'
+  | 'unisex'
+  | 'importados'
+  | 'gama-alta'
+  | 'ofertas';
+
+export type BrandKey =
+  | 'nike'
+  | 'adidas'
+  | 'nb'
+  | 'jordan'
+  | 'on-cloud'
+  | 'bape'
+  | 'puma'
+  | 'asics'
+  | 'vans'
+  | 'salomon'
+  | 'dg'
+  | 'lv'
+  | 'off-white'
+  | 'hugo-boss'
+  | 'golden-goose'
+  | 'versace'
+  | 'balenciaga'
+  | 'gucci'
+  | 'dior'
+  | 'streetwear';
+
+export interface ColorOption {
+  name: string;
+  hex: string;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  brand: string;
+  brandKey: BrandKey;
+  subtitle: string;
+  gender: 'Hombre' | 'Dama' | 'Unisex';
+  qualityTier: 'Gama Alta 1.1' | 'Importado Premium' | 'Streetwear Champions';
+  categories: CategorySegment[];
+  price: number;
+  originalPrice?: number;
+  discountPercent?: number;
+  badge?: string;
+  freeShipping?: boolean;
+  isNewArrival?: boolean;
+  isFlashDeal?: boolean;
+  image: string;
+  altImage?: string;
+  sizes: string[];
+  defaultSize: string;
+  colors?: ColorOption[];
+  description: string;
+  highlights: string[];
+}
+
+export interface BrandCardItem {
+  key: BrandKey;
+  name: string;
+  mobileShortName?: string;
+  modelsLabel: string;
+  comingSoon?: boolean;
+}
+
+export interface CartItem {
+  product: Product;
+  size: string;
+  color?: string;
+  quantity: number;
+}
+
+export type PaymentMethod =
+  | 'Contraentrega'
+  | 'PSE'
+  | 'PayU'
+  | 'Efecty / Baloto';
+
+export interface OrderRecord {
+  id: string;
+  createdAt: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  paymentMethod: PaymentMethod;
+  courier: string;
+  items: {
+    productId: string;
+    name: string;
+    size: string;
+    color?: string;
+    quantity: number;
+    unitPrice: number;
+  }[];
+  subtotal: number;
+  shippingCost: number;
+  total: number;
+  statusStep: number; // 0: Confirmado, 1: Alistamiento, 2: Despachado, 3: En camino
+  estimatedDelivery: string;
+}
+
+export type ActiveModal =
+  | null
+  | { type: 'product'; product: Product }
+  | { type: 'tracking'; initialCode?: string }
+  | { type: 'size-guide' }
+  | { type: 'wholesale' }
+  | { type: 'faq' }
+  | { type: 'warranty' }
+  | { type: 'terms' }
+  | { type: 'wishlist' }
+  | { type: 'account' }
+  | { type: 'all-brands' }
+  | { type: 'coming-soon'; brandName: string };
