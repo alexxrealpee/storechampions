@@ -315,20 +315,31 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* MOBILE TRUST TICKER & SEARCH HUB (in flow below top bar) */}
       <div className="md:hidden pt-14 w-full">
-        <div className="w-full bg-on-background text-surface overflow-x-auto scrollbar-none py-2 px-4 flex items-center gap-3 shadow-xs">
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
-            <Truck className="w-3.5 h-3.5 shrink-0" />
-            <span>Envíos a todo Colombia</span>
-          </div>
-          <span className="text-secondary select-none" aria-hidden="true">·</span>
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>Pagos PSE · Efecty · PayU</span>
-          </div>
-          <span className="text-secondary select-none" aria-hidden="true">·</span>
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
-            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>Atención 100% WhatsApp</span>
+        <div className="w-full bg-on-background text-surface overflow-hidden py-2 shadow-xs">
+          <div className="animate-marquee-rtl items-center">
+            {[0, 1].map((dupIdx) => (
+              <div
+                key={dupIdx}
+                aria-hidden={dupIdx === 1}
+                className="flex items-center gap-4 pr-4 shrink-0"
+              >
+                <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
+                  <Truck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Envíos a todo Colombia</span>
+                </div>
+                <span className="text-secondary select-none" aria-hidden="true">·</span>
+                <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Pagos PSE · Efecty · PayU</span>
+                </div>
+                <span className="text-secondary select-none" aria-hidden="true">·</span>
+                <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Atención 100% WhatsApp</span>
+                </div>
+                <span className="text-secondary select-none" aria-hidden="true">·</span>
+              </div>
+            ))}
           </div>
         </div>
 
