@@ -19,7 +19,9 @@ import {
   PRODUCTS,
   SIZE_GUIDE_APPAREL,
   SIZE_GUIDE_SHOES,
+  INITIAL_ORDERS,
 } from '../data/catalog';
+import { AccountPanel } from '../account/AccountPanel';
 import { ActiveModal, BrandKey, OrderRecord, Product } from '../types/store';
 import { buildWhatsAppUrl, formatCOP } from '../utils/format';
 import { BrandMarkSvg } from './BrandMarkSvg';
@@ -34,6 +36,9 @@ interface UtilityModalsProps {
   onSelectProduct: (product: Product) => void;
   onSelectBrand: (brand: BrandKey) => void;
 }
+
+// Pedidos de ejemplo del diseño: no se muestran en la cuenta del cliente
+const DEMO_ORDER_IDS = new Set(INITIAL_ORDERS.map((o) => o.id));
 
 const TRACKING_STEPS = [
   'Pedido Confirmado',
@@ -110,7 +115,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             {modal.type === 'account' && (
               <>
                 <User className="w-5 h-5 text-primary-container" />
-                <span>Mi Cuenta &amp; Pedidos</span>
+                <span>Mi Cuenta</span>
               </>
             )}
             {modal.type === 'faq' && (
@@ -438,46 +443,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
           {/* ACCOUNT */}
           {modal.type === 'account' && (
-            <div className="flex flex-col gap-4">
-              <div className="p-4 rounded-2xl bg-surface-container-low flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold uppercase text-primary-container">
-                    Cliente Store Champions
-                  </span>
-                  <h4 className="font-display font-bold text-base">Historial de Pedidos Local</h4>
-                </div>
-                <span className="font-mono text-xs font-bold bg-surface-card px-3 py-1 rounded-lg border border-border-subtle tabular-nums">
-                  {orders.length} órdenes
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                {orders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="p-3.5 rounded-xl border border-border-subtle flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-mono font-bold text-on-surface">{order.id}</span>
-                        <span className="text-on-surface-variant">· {order.city}</span>
-                      </div>
-                      <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                        {order.items.map((i) => `${i.quantity}x ${i.name}`).join(', ')}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="font-display font-extrabold text-sm block tabular-nums">
-                        {formatCOP(order.total)}
-                      </span>
-                      <span className="text-[11px] font-bold text-badge-shipping">
-                        {TRACKING_STEPS[order.statusStep]}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <AccountPanel localOrders={orders.filter((o) => !DEMO_ORDER_IDS.has(o.id))} />
           )}
 
           {/* FAQ */}

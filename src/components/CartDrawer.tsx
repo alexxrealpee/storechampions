@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -16,6 +16,7 @@ import { COLOMBIAN_CITIES, COURIERS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
 import { buildWhatsAppUrl, formatCOP, generateOrderCode } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
+import { useAccount } from '../account/AccountContext';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onOrderCreated,
   onTrackOrder,
 }) => {
+  const { user, saveOrder } = useAccount();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -50,6 +52,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [courier, setCourier] = useState('Servientrega');
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
+
+  // Si el cliente inició sesión, llena el formulario con sus datos guardados
+  useEffect(() => {
+    if (!user) return;
+    if (user.nombre) setCustomerName((v) => v || user.nombre);
+    if (user.telefono) setPhone((v) => v || user.telefono);
+    if (user.ciudad && COLOMBIAN_CITIES.includes(user.ciudad)) setCity(user.ciudad);
+    if (user.direccion) setAddress((v) => v || user.direccion);
+  }, [user]);
 
   if (!isOpen) return null;
 
@@ -103,6 +114,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     };
 
     onOrderCreated(newOrder);
+    if (user) saveOrder(newOrder).catch(() => {});
     onClearCart();
     setConfirmedOrder(newOrder);
     setStep('confirmed');

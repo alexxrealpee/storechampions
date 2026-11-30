@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { loadRemoteCatalog } from './data/remoteCatalog';
+import { AccountProvider } from './account/AccountContext';
 import './index.css';
 
 const AdminApp = lazy(() => import('./admin/AdminApp'));
@@ -14,5 +15,11 @@ if (window.location.pathname.startsWith('/admin')) {
     </Suspense>
   );
 } else {
-  loadRemoteCatalog().finally(() => root.render(<App />));
+  loadRemoteCatalog().finally(() =>
+    root.render(
+      <AccountProvider>
+        <App />
+      </AccountProvider>
+    )
+  );
 }

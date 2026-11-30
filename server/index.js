@@ -2,30 +2,23 @@
 // Sirve la tienda compilada (dist/), la API de productos (MySQL),
 // el login del panel /admin y la subida de imágenes a img.linnk.pro.
 import 'dotenv/config';
-import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import { pool, initDb, rowToProduct } from './db.js';
+import { adminAuthRouter, authConfigured, cuentaRouter, syncAdminFromEnv, verificarAdmin } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
 const PORT = Number(process.env.PORT || process.env.API_PORT || 3000);
-const IS_PROD = process.env.NODE_ENV === 'production';
 
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IMG_API_KEY = process.env.IMG_API_KEY || '';
 const IMG_UPLOAD_URL = process.env.IMG_UPLOAD_URL || 'https://img.linnk.pro/upload.php';
 
-if (!ADMIN_EMAIL || !ADMIN_PASSWORD || SESSION_SECRET.length < 32) {
-  console.warn(
-    '[store-champions] Falta ADMIN_EMAIL, ADMIN_PASSWORD o SESSION_SECRET (mín. 32 caracteres). ' +
-      'El panel /admin quedará bloqueado hasta configurarlas.'
-  );
+if (!authConfigured()) {
+  console.warn('[store-champions] Falta SESSION_SECRET (mín. 32 caracteres): cuentas y panel /admin bloqueados.');
 }
 
 const app = express();
@@ -33,116 +26,9 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '2mb' }));
 
-// ---------- Sesión de administrador (cookie firmada, sin dependencias) ----------
-const COOKIE = 'sc_admin';
-const SESSION_DAYS = 7;
-
-function sign(value) {
-  return crypto.createHmac('sha256', SESSION_SECRET).update(value).digest('base64url');
-}
-function createToken(email) {
-  const payload = Buffer.from(
-    JSON.stringify({ e: email, x: Date.now() + SESSION_DAYS * 864e5 })
-  ).toString('base64url');
-  return `${payload}.${sign(payload)}`;
-}
-function readToken(token) {
-  if (!token || !SESSION_SECRET) return null;
-  const [payload, sig] = token.split('.');
-  if (!payload || !sig) return null;
-  const expected = sign(payload);
-  if (sig.length !== expected.length) return null;
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  try {
-    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
-    if (data.e !== ADMIN_EMAIL || Date.now() > data.x) return null;
-    return data;
-  } catch {
-    return null;
-  }
-}
-function getCookie(req, name) {
-  const raw = req.headers.cookie || '';
-  for (const part of raw.split(';')) {
-    const [k, ...v] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(v.join('='));
-  }
-  return null;
-}
-function setSessionCookie(res, value, maxAgeMs) {
-  const attrs = [
-    `${COOKIE}=${encodeURIComponent(value)}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${Math.floor(maxAgeMs / 1000)}`,
-  ];
-  if (IS_PROD) attrs.push('Secure');
-  res.setHeader('Set-Cookie', attrs.join('; '));
-}
-
-function verificarAdmin(req, res, next) {
-  const session = readToken(getCookie(req, COOKIE));
-  if (!session) return res.status(401).json({ error: 'Debes iniciar sesión como administrador' });
-  req.admin = session;
-  next();
-}
-
-// Comparación de contraseña en tiempo constante
-function safeEqual(a, b) {
-  const ha = crypto.createHash('sha256').update(String(a)).digest();
-  const hb = crypto.createHash('sha256').update(String(b)).digest();
-  return crypto.timingSafeEqual(ha, hb);
-}
-
-// Límite de intentos de login: 5 fallos por IP cada 15 minutos
-const loginFails = new Map();
-function tooManyAttempts(ip) {
-  const entry = loginFails.get(ip);
-  if (!entry) return false;
-  if (Date.now() > entry.until) {
-    loginFails.delete(ip);
-    return false;
-  }
-  return entry.count >= 5;
-}
-function registerFail(ip) {
-  const entry = loginFails.get(ip);
-  if (!entry || Date.now() > entry.until) {
-    loginFails.set(ip, { count: 1, until: Date.now() + 15 * 60e3 });
-  } else {
-    entry.count += 1;
-  }
-}
-
-app.post('/api/admin/login', (req, res) => {
-  const ip = req.ip;
-  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || SESSION_SECRET.length < 32) {
-    return res.status(503).json({ error: 'El panel no está configurado en el servidor' });
-  }
-  if (tooManyAttempts(ip)) {
-    return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
-  }
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const password = String(req.body?.password || '');
-  const ok = safeEqual(email, ADMIN_EMAIL) & safeEqual(password, ADMIN_PASSWORD);
-  if (!ok) {
-    registerFail(ip);
-    return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
-  }
-  loginFails.delete(ip);
-  setSessionCookie(res, createToken(ADMIN_EMAIL), SESSION_DAYS * 864e5);
-  res.json({ ok: true, email: ADMIN_EMAIL });
-});
-
-app.post('/api/admin/logout', (_req, res) => {
-  setSessionCookie(res, '', 0);
-  res.json({ ok: true });
-});
-
-app.get('/api/admin/me', verificarAdmin, (req, res) => {
-  res.json({ ok: true, email: req.admin.e });
-});
+// ---------- Cuentas de clientes y administrador ----------
+app.use('/api/cuenta', cuentaRouter);
+app.use('/api/admin', adminAuthRouter);
 
 // ---------- Productos ----------
 const BRAND_KEYS = new Set([
@@ -415,6 +301,7 @@ app.use((err, _req, res, _next) => {
 });
 
 initDb()
+  .then(syncAdminFromEnv)
   .then(() => console.log('[store-champions] Base de datos lista'))
   .catch((e) => console.error('[store-champions] No se pudo preparar la base de datos:', e.message))
   .finally(() => {

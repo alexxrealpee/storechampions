@@ -1,0 +1,381 @@
+// Cuentas de clientes y administrador: contraseñas, sesión y rutas /api/cuenta
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+import express from 'express';
+import { pool } from './db.js';
+
+const scrypt = promisify(crypto.scrypt);
+const SESSION_SECRET = process.env.SESSION_SECRET || '';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const COOKIE = 'sc_session';
+const SESSION_DAYS = 30;
+
+export const authConfigured = () => SESSION_SECRET.length >= 32;
+
+// ---------- Contraseñas (scrypt con sal aleatoria) ----------
+export async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const key = await scrypt(password, salt, 64);
+  return `scrypt$${salt.toString('base64')}$${key.toString('base64')}`;
+}
+export async function verifyPassword(password, stored) {
+  const [alg, saltB64, keyB64] = String(stored || '').split('$');
+  if (alg !== 'scrypt' || !saltB64 || !keyB64) return false;
+  const expected = Buffer.from(keyB64, 'base64');
+  const key = await scrypt(password, Buffer.from(saltB64, 'base64'), expected.length);
+  return crypto.timingSafeEqual(key, expected);
+}
+// Hash de relleno para que un correo inexistente tarde lo mismo que uno real
+let dummyHash = null;
+const getDummyHash = async () => (dummyHash ??= await hashPassword('no-existe-este-usuario'));
+
+// ---------- Sesión en cookie firmada ----------
+const sign = (v) => crypto.createHmac('sha256', SESSION_SECRET).update(v).digest('base64url');
+
+// h = huella del hash de la contraseña: si la contraseña cambia, las sesiones viejas dejan de valer
+const passwordStamp = (hash) => sign(`pw:${hash}`).slice(0, 16);
+
+function createToken(user) {
+  const payload = Buffer.from(
+    JSON.stringify({ u: user.id, h: passwordStamp(user.password_hash), x: Date.now() + SESSION_DAYS * 864e5 })
+  ).toString('base64url');
+  return `${payload}.${sign(payload)}`;
+}
+function readToken(token) {
+  if (!token || !authConfigured()) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = sign(payload);
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return Number.isInteger(data.u) && Date.now() < data.x ? data : null;
+  } catch {
+    return null;
+  }
+}
+function getCookie(req, name) {
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return null;
+}
+export function setSession(res, user) {
+  const value = user ? createToken(user) : '';
+  const maxAge = user ? SESSION_DAYS * 86400 : 0;
+  const attrs = [`${COOKIE}=${value}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAge}`];
+  if (IS_PROD) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+const publicUser = (u) => ({
+  id: u.id,
+  email: u.email,
+  rol: u.rol,
+  nombre: u.nombre,
+  telefono: u.telefono,
+  ciudad: u.ciudad,
+  direccion: u.direccion,
+});
+
+async function loadSessionUser(req) {
+  const session = readToken(getCookie(req, COOKIE));
+  if (!session) return null;
+  const [rows] = await pool.query('SELECT * FROM usuarios WHERE id = ?', [session.u]);
+  const user = rows[0];
+  return user && session.h === passwordStamp(user.password_hash) ? user : null;
+}
+
+export async function requireUser(req, res, next) {
+  try {
+    const user = await loadSessionUser(req);
+    if (!user) return res.status(401).json({ error: 'Debes iniciar sesión' });
+    req.user = user;
+    next();
+  } catch (e) {
+    next(e);
+  }
+}
+export async function verificarAdmin(req, res, next) {
+  try {
+    const user = await loadSessionUser(req);
+    if (!user || user.rol !== 'admin') {
+      return res.status(401).json({ error: 'Debes iniciar sesión como administrador' });
+    }
+    req.user = user;
+    next();
+  } catch (e) {
+    next(e);
+  }
+}
+
+// ---------- Límite de intentos: 5 fallos por IP cada 15 min ----------
+const fails = new Map();
+export function tooManyAttempts(ip) {
+  const e = fails.get(ip);
+  if (!e) return false;
+  if (Date.now() > e.until) {
+    fails.delete(ip);
+    return false;
+  }
+  return e.count >= 5;
+}
+export function registerFail(ip) {
+  const e = fails.get(ip);
+  if (!e || Date.now() > e.until) fails.set(ip, { count: 1, until: Date.now() + 15 * 60e3 });
+  else e.count += 1;
+}
+export const clearFails = (ip) => fails.delete(ip);
+
+/** Comprueba correo y contraseña. Devuelve el usuario o null. */
+export async function checkCredentials(email, password) {
+  const [rows] = await pool.query('SELECT * FROM usuarios WHERE email = ?', [email]);
+  const user = rows[0];
+  const ok = await verifyPassword(password, user ? user.password_hash : await getDummyHash());
+  return user && ok ? user : null;
+}
+
+// ---------- Administrador desde variables de entorno ----------
+// ADMIN_EMAIL / ADMIN_PASSWORD definen la cuenta de administrador. En cada arranque se crea
+// o se actualiza su contraseña, así que para cambiarla basta con editar la variable.
+export async function syncAdminFromEnv() {
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || '';
+  if (!email || !password) {
+    console.warn('[store-champions] Falta ADMIN_EMAIL o ADMIN_PASSWORD: no se creó el administrador.');
+    return;
+  }
+  const [rows] = await pool.query('SELECT id, rol, password_hash FROM usuarios WHERE email = ?', [email]);
+  const current = rows[0];
+  if (!current) {
+    await pool.query(
+      "INSERT INTO usuarios (email, password_hash, rol, nombre) VALUES (?, ?, 'admin', 'Administrador')",
+      [email, await hashPassword(password)]
+    );
+  } else if (current.rol !== 'admin' || !(await verifyPassword(password, current.password_hash))) {
+    // Nuevo hash: cierra cualquier sesión anterior de esa cuenta
+    await pool.query("UPDATE usuarios SET password_hash = ?, rol = 'admin' WHERE id = ?", [
+      await hashPassword(password),
+      current.id,
+    ]);
+  }
+  console.log(`[store-champions] Administrador listo: ${email}`);
+}
+
+// ---------- Validación ----------
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MIN_PASSWORD = 8;
+
+function profileFields(body) {
+  return {
+    nombre: str(body?.nombre, 120),
+    telefono: str(body?.telefono, 30).replace(/[^\d+ ]/g, ''),
+    ciudad: str(body?.ciudad, 80),
+    direccion: str(body?.direccion, 255),
+  };
+}
+
+// ---------- Rutas de clientes ----------
+export const cuentaRouter = express.Router();
+
+cuentaRouter.use((req, res, next) => {
+  if (!authConfigured()) return res.status(503).json({ error: 'Las cuentas no están configuradas en el servidor' });
+  next();
+});
+
+cuentaRouter.post('/registro', async (req, res, next) => {
+  try {
+    if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
+    const email = str(req.body?.email, 190).toLowerCase();
+    const password = String(req.body?.password || '');
+    const perfil = profileFields(req.body);
+    if (!perfil.nombre) return res.status(400).json({ error: 'Escribe tu nombre' });
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'El correo no es válido' });
+    if (password.length < MIN_PASSWORD || password.length > 200) {
+      return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres` });
+    }
+    const hash = await hashPassword(password);
+    try {
+      const [r] = await pool.query(
+        "INSERT INTO usuarios (email, password_hash, rol, nombre, telefono, ciudad, direccion) VALUES (?, ?, 'cliente', ?, ?, ?, ?)",
+        [email, hash, perfil.nombre, perfil.telefono, perfil.ciudad, perfil.direccion]
+      );
+      setSession(res, { id: r.insertId, password_hash: hash });
+      res.status(201).json({ usuario: publicUser({ id: r.insertId, email, rol: 'cliente', ...perfil }) });
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY') {
+        registerFail(req.ip);
+        return res.status(409).json({ error: 'Ya existe una cuenta con ese correo. Inicia sesión.' });
+      }
+      throw e;
+    }
+  } catch (e) {
+    next(e);
+  }
+});
+
+cuentaRouter.post('/login', async (req, res, next) => {
+  try {
+    if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
+    const user = await checkCredentials(str(req.body?.email, 190).toLowerCase(), String(req.body?.password || ''));
+    if (!user) {
+      registerFail(req.ip);
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
+    }
+    clearFails(req.ip);
+    setSession(res, user);
+    res.json({ usuario: publicUser(user) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+cuentaRouter.post('/logout', (_req, res) => {
+  setSession(res, null);
+  res.json({ ok: true });
+});
+
+cuentaRouter.get('/me', requireUser, (req, res) => res.json({ usuario: publicUser(req.user) }));
+
+cuentaRouter.put('/perfil', requireUser, async (req, res, next) => {
+  try {
+    const p = profileFields(req.body);
+    if (!p.nombre) return res.status(400).json({ error: 'Escribe tu nombre' });
+    await pool.query('UPDATE usuarios SET nombre = ?, telefono = ?, ciudad = ?, direccion = ? WHERE id = ?', [
+      p.nombre, p.telefono, p.ciudad, p.direccion, req.user.id,
+    ]);
+    res.json({ usuario: publicUser({ ...req.user, ...p }) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+cuentaRouter.put('/password', requireUser, async (req, res, next) => {
+  try {
+    if (req.user.rol === 'admin') {
+      return res.status(400).json({ error: 'La contraseña del administrador se cambia en las variables de entorno de Hostinger' });
+    }
+    const actual = String(req.body?.actual || '');
+    const nueva = String(req.body?.nueva || '');
+    if (!(await verifyPassword(actual, req.user.password_hash))) {
+      return res.status(400).json({ error: 'La contraseña actual no es correcta' });
+    }
+    if (nueva.length < MIN_PASSWORD || nueva.length > 200) {
+      return res.status(400).json({ error: `La nueva contraseña debe tener al menos ${MIN_PASSWORD} caracteres` });
+    }
+    const hash = await hashPassword(nueva);
+    await pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
+    setSession(res, { id: req.user.id, password_hash: hash }); // renueva la sesión actual
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Pedidos del cliente
+cuentaRouter.get('/pedidos', requireUser, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT datos FROM pedidos WHERE usuario_id = ? ORDER BY creado_en DESC LIMIT 100',
+      [req.user.id]
+    );
+    res.json({ pedidos: rows.map((r) => JSON.parse(r.datos)) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+const int = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
+
+cuentaRouter.post('/pedidos', requireUser, async (req, res, next) => {
+  try {
+    const o = req.body || {};
+    const id = str(o.id, 40);
+    const items = Array.isArray(o.items) ? o.items.slice(0, 50) : [];
+    if (!/^[A-Z0-9-]{4,40}$/i.test(id) || !items.length) {
+      return res.status(400).json({ error: 'Pedido no válido' });
+    }
+    const pedido = {
+      id,
+      createdAt: new Date().toISOString(),
+      customerName: str(o.customerName, 120),
+      phone: str(o.phone, 30),
+      city: str(o.city, 80),
+      address: str(o.address, 255),
+      paymentMethod: str(o.paymentMethod, 40),
+      courier: str(o.courier, 60),
+      items: items.map((i) => ({
+        productId: str(i?.productId, 80),
+        name: str(i?.name, 200),
+        size: str(i?.size, 10),
+        color: str(i?.color, 40) || undefined,
+        quantity: Math.min(int(i?.quantity), 99),
+        unitPrice: int(i?.unitPrice),
+      })),
+      subtotal: int(o.subtotal),
+      shippingCost: int(o.shippingCost),
+      total: int(o.total),
+      statusStep: 0,
+      estimatedDelivery: str(o.estimatedDelivery, 60),
+    };
+    await pool.query('INSERT IGNORE INTO pedidos (codigo, usuario_id, datos, total) VALUES (?, ?, ?, ?)', [
+      id, req.user.id, JSON.stringify(pedido), pedido.total,
+    ]);
+    // Guarda los datos de envío en el perfil para el próximo pedido
+    await pool.query(
+      "UPDATE usuarios SET telefono = IF(telefono = '', ?, telefono), ciudad = ?, direccion = ? WHERE id = ?",
+      [pedido.phone, pedido.city, pedido.address, req.user.id]
+    );
+    res.status(201).json({ pedido });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ---------- Rutas de administrador ----------
+export const adminAuthRouter = express.Router();
+
+adminAuthRouter.post('/login', async (req, res, next) => {
+  try {
+    if (!authConfigured()) return res.status(503).json({ error: 'El panel no está configurado en el servidor' });
+    if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
+    const user = await checkCredentials(str(req.body?.email, 190).toLowerCase(), String(req.body?.password || ''));
+    if (!user || user.rol !== 'admin') {
+      registerFail(req.ip);
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
+    }
+    clearFails(req.ip);
+    setSession(res, user);
+    res.json({ ok: true, email: user.email });
+  } catch (e) {
+    next(e);
+  }
+});
+adminAuthRouter.post('/logout', (_req, res) => {
+  setSession(res, null);
+  res.json({ ok: true });
+});
+adminAuthRouter.get('/me', verificarAdmin, (req, res) => res.json({ ok: true, email: req.user.email }));
+
+adminAuthRouter.get('/clientes', verificarAdmin, async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT u.id, u.email, u.rol, u.nombre, u.telefono, u.ciudad, u.direccion, u.creado_en,
+             COUNT(p.id) AS pedidos, COALESCE(SUM(p.total), 0) AS total_comprado
+      FROM usuarios u LEFT JOIN pedidos p ON p.usuario_id = u.id
+      GROUP BY u.id ORDER BY u.creado_en DESC LIMIT 1000
+    `);
+    res.json({
+      clientes: rows.map((r) => ({
+        ...publicUser(r),
+        creado_en: r.creado_en,
+        pedidos: Number(r.pedidos),
+        total_comprado: Number(r.total_comprado),
+      })),
+    });
+  } catch (e) {
+    next(e);
+  }
+});

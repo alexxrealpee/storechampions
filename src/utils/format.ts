@@ -17,6 +17,6 @@ export function buildWhatsAppUrl(message: string, phone = '573243978705'): strin
 }
 
 export function generateOrderCode(): string {
-  const randomDigits = Math.floor(1000 + Math.random() * 9000);
-  return `SC-2026-${randomDigits}`;
+  const randomDigits = Math.floor(100000 + Math.random() * 900000);
+  return `SC-${new Date().getFullYear()}-${randomDigits}`;
 }

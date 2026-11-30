@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CategorySegment } from '../types/store';
 import { formatCOP, formatCOPShort } from '../utils/format';
+import { useAccount } from '../account/AccountContext';
 
 interface HeaderProps {
   searchQuery: string;
@@ -58,6 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
   isCatalogPage = false,
   onOpenCatalog,
 }) => {
+  const { user } = useAccount();
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
@@ -201,10 +203,15 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenAccount}
-                aria-label="Mi cuenta y pedidos"
-                className="w-9 h-9 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-colors cursor-pointer"
+                aria-label={user ? `Mi cuenta (${user.nombre || user.email})` : 'Iniciar sesión o crear cuenta'}
+                title={user ? user.nombre || user.email : 'Iniciar sesión'}
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  user
+                    ? 'bg-primary-container text-on-primary font-display font-black text-sm'
+                    : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
+                }`}
               >
-                <User className="w-4 h-4" />
+                {user ? (user.nombre || user.email).charAt(0).toUpperCase() : <User className="w-4 h-4" />}
               </button>
             </div>
           </div>

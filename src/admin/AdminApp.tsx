@@ -17,7 +17,7 @@ import { BrandKey, CategorySegment, Product } from '../types/store';
 import { BRAND_CARDS, GAMA_ALTA_SHOWCASE } from '../data/catalog';
 import { STATIC_PRODUCTS } from '../data/remoteCatalog';
 import { formatCOP } from '../utils/format';
-import { AdminProduct, adminApi, subirImagenes } from './api';
+import { AdminProduct, Cliente, adminApi, subirImagenes } from './api';
 
 // ---------- Opciones de los selectores ----------
 const BRAND_OPTIONS: { key: BrandKey; name: string }[] = (() => {
@@ -299,6 +299,7 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Draft | null>(null);
+  const [view, setView] = useState<'productos' | 'clientes'>('productos');
 
   const reload = async () => {
     setLoading(true);
@@ -383,6 +384,21 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
         </div>
       </header>
 
+      <nav className="mx-auto flex max-w-6xl gap-1 px-4 pt-4">
+        {(['productos', 'clientes'] as const).map((v) => (
+          <button
+            key={v}
+            onClick={() => setView(v)}
+            className={`rounded-full px-4 py-1.5 text-sm font-bold capitalize ${view === v ? 'bg-on-surface text-white' : 'text-secondary hover:bg-surface-container'}`}
+          >
+            {v}
+          </button>
+        ))}
+      </nav>
+
+      {view === 'clientes' ? (
+        <ClientesView />
+      ) : (
       <main className="mx-auto max-w-6xl px-4 py-6">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-black">Productos</h1>
@@ -478,7 +494,102 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
           </ul>
         )}
       </main>
+      )}
     </div>
+  );
+}
+
+// ---------- Clientes ----------
+function ClientesView() {
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    adminApi
+      .clientes()
+      .then((r) => setClientes(r.clientes))
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return clientes;
+    return clientes.filter((c) =>
+      [c.nombre, c.email, c.telefono, c.ciudad].some((v) => v?.toLowerCase().includes(q))
+    );
+  }, [clientes, query]);
+
+  const soloClientes = clientes.filter((c) => c.rol === 'cliente').length;
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-black">Clientes</h1>
+        <span className="text-sm text-secondary">{soloClientes} registrados</span>
+      </div>
+      {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-primary">{error}</p>}
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
+        <input
+          className={`${input} pl-9`}
+          placeholder="Buscar por nombre, correo, teléfono o ciudad"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {loading ? (
+        <div className="grid place-items-center py-20">
+          <Loader2 className="w-6 h-6 animate-spin text-primary-container" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <p className="rounded-2xl bg-white p-10 text-center text-sm text-secondary">
+          {clientes.length ? 'Ningún cliente coincide con la búsqueda.' : 'Todavía no hay clientes registrados.'}
+        </p>
+      ) : (
+        <ul className="divide-y divide-border-subtle overflow-hidden rounded-2xl bg-white shadow-sm">
+          {filtered.map((c) => {
+            const wa = c.telefono.replace(/\D/g, '');
+            return (
+              <li key={c.id} className="flex flex-wrap items-center gap-3 p-4">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-container font-black">
+                  {(c.nombre || c.email).charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold">
+                    {c.nombre || '—'}
+                    {c.rol === 'admin' && (
+                      <span className="ml-2 rounded bg-on-surface px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">ADMIN</span>
+                    )}
+                  </p>
+                  <p className="truncate text-xs text-secondary">
+                    {c.email}
+                    {c.telefono && ` · ${c.telefono}`}
+                    {c.ciudad && ` · ${c.ciudad}`}
+                  </p>
+                </div>
+                <div className="text-right text-sm">
+                  <p className="font-semibold">{c.pedidos} {c.pedidos === 1 ? "pedido" : "pedidos"}</p>
+                  <p className="text-xs text-secondary">{formatCOP(c.total_comprado)}</p>
+                </div>
+                {wa && (
+                  <a
+                    href={`https://wa.me/${wa.length === 10 ? '57' + wa : wa}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={btnGhost}
+                  >
+                    WhatsApp
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </main>
   );
 }
 

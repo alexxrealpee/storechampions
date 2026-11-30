@@ -20,7 +20,21 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
+export interface Cliente {
+  id: number;
+  email: string;
+  rol: 'cliente' | 'admin';
+  nombre: string;
+  telefono: string;
+  ciudad: string;
+  direccion: string;
+  creado_en: string;
+  pedidos: number;
+  total_comprado: number;
+}
+
 export const adminApi = {
+  clientes: () => request<{ clientes: Cliente[] }>('/api/admin/clientes'),
   me: () => request<{ email: string }>('/api/admin/me'),
   login: (email: string, password: string) =>
     request<{ email: string }>('/api/admin/login', json('POST', { email, password })),

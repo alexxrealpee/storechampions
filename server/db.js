@@ -27,6 +27,34 @@ export async function initDb() {
       KEY idx_activo_orden (activo, orden)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  // Clientes y administradores. La contraseña se guarda cifrada (scrypt), nunca en texto plano.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS usuarios (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      email VARCHAR(190) NOT NULL,
+      password_hash VARCHAR(255) NOT NULL,
+      rol VARCHAR(10) NOT NULL DEFAULT 'cliente',
+      nombre VARCHAR(120) NOT NULL DEFAULT '',
+      telefono VARCHAR(30) NOT NULL DEFAULT '',
+      ciudad VARCHAR(80) NOT NULL DEFAULT '',
+      direccion VARCHAR(255) NOT NULL DEFAULT '',
+      creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_email (email)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  // Pedidos hechos por clientes con sesión iniciada
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS pedidos (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      codigo VARCHAR(40) NOT NULL,
+      usuario_id INT UNSIGNED NOT NULL,
+      datos LONGTEXT NOT NULL,
+      total INT NOT NULL DEFAULT 0,
+      creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_usuario_codigo (usuario_id, codigo),
+      KEY idx_usuario (usuario_id, creado_en)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
 }
 
 export function rowToProduct(row) {
