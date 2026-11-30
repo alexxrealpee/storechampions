@@ -422,6 +422,18 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
         </a>
       </aside>
 
+      {/* MOBILE FLOATING WHATSAPP BUTTON: fijo sobre la barra de navegación */}
+      <a
+        aria-label="¿Dudas con tu talla o pedido? Escríbenos por WhatsApp"
+        href={buildWhatsAppUrl('Hola Store Champions, deseo asesoría con unos tenis.')}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="md:hidden fixed right-4 z-40 w-13 h-13 rounded-full bg-badge-new text-on-primary flex items-center justify-center shadow-xl ring-4 ring-surface/80 active:scale-95 transition-transform"
+        style={{ bottom: 'calc(3.5rem + 0.875rem + env(safe-area-inset-bottom))' }}
+      >
+        <MessageCircle className="w-6 h-6" />
+      </a>
+
       {/* MOBILE BOTTOM NAVIGATION BAR (5 tabs) */}
       <nav
         aria-label="Navegación móvil"
