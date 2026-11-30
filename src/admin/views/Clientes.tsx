@@ -7,6 +7,14 @@ import { EmptyState, PageHeader, SearchBox, Spinner, card, useToast, waLink } fr
 const desde = (v: string) =>
   new Date(v).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
 
+function EstadoCuenta({ c }: { c: Cliente }) {
+  if (c.cuenta === 'migrado')
+    return <span className="ml-2 rounded-full bg-surface-container px-2 py-0.5 align-middle text-[11px] font-semibold text-secondary" title="Viene de WooCommerce. Entra con su contraseña de siempre.">De WooCommerce</span>;
+  if (c.cuenta === 'sin_clave')
+    return <span className="ml-2 rounded-full bg-primary-fixed px-2 py-0.5 align-middle text-[11px] font-semibold text-primary" title="Se migró sin contraseña. No puede iniciar sesión hasta que le ayudes.">Sin contraseña</span>;
+  return null;
+}
+
 function Avatar({ c }: { c: Cliente }) {
   return (
     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-container font-display font-extrabold">
@@ -61,7 +69,7 @@ export function Clientes() {
                     <li key={c.id} className={`${card} flex items-center gap-3 p-3.5`}>
                       <Avatar c={c} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{c.nombre || 'Sin nombre'}</p>
+                        <p className="truncate font-semibold">{c.nombre || 'Sin nombre'}<EstadoCuenta c={c} /></p>
                         <p className="truncate text-[13px] text-secondary">{c.email}</p>
                         <p className="text-[13px] text-secondary">
                           {c.pedidos ? `${c.pedidos} ${c.pedidos === 1 ? 'pedido' : 'pedidos'}, ${formatCOP(c.total_comprado)}` : 'Sin pedidos'}
@@ -99,7 +107,7 @@ export function Clientes() {
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <Avatar c={c} />
-                              <span className="font-semibold">{c.nombre || 'Sin nombre'}</span>
+                              <span className="font-semibold">{c.nombre || 'Sin nombre'}<EstadoCuenta c={c} /></span>
                             </div>
                           </td>
                           <td className="px-4 py-3">

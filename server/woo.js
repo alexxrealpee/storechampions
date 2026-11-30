@@ -4,6 +4,7 @@ import express from 'express';
 import { pool, rowToProduct } from './db.js';
 import { cleanProduct, slugify, BRAND_KEYS } from './products.js';
 import { rehostImage } from './imagehost.js';
+import { LEGACY_PREFIX, isSupportedWordPressHash } from './wphash.js';
 
 const IMPORT_API_KEY = () => process.env.IMPORT_API_KEY || '';
 
@@ -312,7 +313,8 @@ wooRouter.use((req, res, next) => {
 wooRouter.get('/ping', async (_req, res) => {
   try {
     const [[r]] = await pool.query('SELECT COUNT(*) AS total FROM productos');
-    res.json({ ok: true, tienda: 'Store Champions', productos: Number(r.total), imagenes: !!process.env.IMG_API_KEY });
+    const [[u]] = await pool.query("SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'cliente'");
+    res.json({ ok: true, tienda: 'Store Champions', productos: Number(r.total), clientes: Number(u.total), imagenes: !!process.env.IMG_API_KEY });
   } catch (e) {
     res.status(500).json({ error: 'La tienda no pudo leer su base de datos: ' + e.message });
   }
@@ -378,6 +380,86 @@ wooRouter.post('/', express.json({ limit: '8mb' }), async (req, res) => {
       });
     } catch (e) {
       resultados.push({ wcId: wc?.id, nombre, estado: 'error', mensaje: e.message });
+    }
+  }
+  res.json({ ok: true, resultados });
+});
+
+// ---------- Clientes ----------
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const txt = (v, max) => decodeEntities(String(v ?? '')).replace(/\s+/g, ' ').trim().slice(0, max);
+const phone = (v) => String(v ?? '').replace(/[^\d+]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
+function mysqlDate(v) {
+  const d = new Date(String(v ?? '').replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(v ?? '')) ? '' : 'Z'));
+  if (Number.isNaN(d.getTime()) || d.getFullYear() < 2000) return null;
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/**
+ * Body: { clientes: [...], opciones: { contrasenas: true, modo: 'actualizar' | 'solo_nuevos' } }
+ * Cada cliente: { wpId, email, nombre, telefono, ciudad, direccion, registrado, passwordHash }
+ */
+wooRouter.post('/clientes', express.json({ limit: '4mb' }), async (req, res) => {
+  const list = Array.isArray(req.body?.clientes) ? req.body.clientes.slice(0, 200) : [];
+  const op = req.body?.opciones ?? {};
+  const conClave = op.contrasenas !== false;
+  const soloNuevos = op.modo === 'solo_nuevos';
+  const resultados = [];
+
+  for (const c of list) {
+    const email = String(c?.email ?? '').trim().toLowerCase().slice(0, 190);
+    const base = { wpId: c?.wpId, email };
+    try {
+      if (!EMAIL_RE.test(email)) throw new Error('Correo no válido');
+      const datos = {
+        nombre: txt(c.nombre, 120),
+        telefono: phone(c.telefono),
+        ciudad: txt(c.ciudad, 80),
+        direccion: txt(c.direccion, 255),
+      };
+      const hash = conClave && isSupportedWordPressHash(c.passwordHash) ? LEGACY_PREFIX + c.passwordHash : null;
+
+      const [rows] = await pool.query('SELECT id, rol, password_hash, nombre, telefono, ciudad, direccion FROM usuarios WHERE email = ?', [email]);
+      const u = rows[0];
+      if (u && u.rol === 'admin') {
+        resultados.push({ ...base, estado: 'omitido', mensaje: 'Es la cuenta de administrador de la tienda' });
+        continue;
+      }
+      if (u) {
+        if (soloNuevos) {
+          resultados.push({ ...base, estado: 'omitido', mensaje: 'Ya tenía cuenta' });
+          continue;
+        }
+        // Solo se completan los datos vacíos: lo que el cliente ya cambió en la tienda se respeta
+        const merged = {
+          nombre: u.nombre || datos.nombre,
+          telefono: u.telefono || datos.telefono,
+          ciudad: u.ciudad || datos.ciudad,
+          direccion: u.direccion || datos.direccion,
+        };
+        // La contraseña solo se reemplaza si la cuenta aún no tiene una creada en la tienda
+        const pwd = String(u.password_hash).startsWith(LEGACY_PREFIX) || String(u.password_hash).startsWith('!') ? hash ?? u.password_hash : u.password_hash;
+        await pool.query(
+          'UPDATE usuarios SET nombre = ?, telefono = ?, ciudad = ?, direccion = ?, password_hash = ? WHERE id = ?',
+          [merged.nombre, merged.telefono, merged.ciudad, merged.direccion, pwd, u.id]
+        );
+        resultados.push({ ...base, estado: 'actualizado', conClave: pwd.startsWith(LEGACY_PREFIX) || pwd.startsWith('scrypt$') });
+        continue;
+      }
+      // Sin hash compatible: la cuenta queda sin contraseña utilizable (entra pidiendo ayuda por WhatsApp)
+      const pwd = hash ?? `!sin-clave:${crypto.randomBytes(18).toString('base64url')}`;
+      const creado = mysqlDate(c.registrado);
+      await pool.query(
+        creado
+          ? "INSERT INTO usuarios (email, password_hash, rol, nombre, telefono, ciudad, direccion, creado_en) VALUES (?, ?, 'cliente', ?, ?, ?, ?, ?)"
+          : "INSERT INTO usuarios (email, password_hash, rol, nombre, telefono, ciudad, direccion) VALUES (?, ?, 'cliente', ?, ?, ?, ?)",
+        creado
+          ? [email, pwd, datos.nombre, datos.telefono, datos.ciudad, datos.direccion, creado]
+          : [email, pwd, datos.nombre, datos.telefono, datos.ciudad, datos.direccion]
+      );
+      resultados.push({ ...base, estado: 'creado', conClave: !!hash });
+    } catch (e) {
+      resultados.push({ ...base, estado: 'error', mensaje: e.message });
     }
   }
   res.json({ ok: true, resultados });

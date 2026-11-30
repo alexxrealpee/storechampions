@@ -29,6 +29,7 @@ export interface Cliente {
   ciudad: string;
   direccion: string;
   creado_en: string;
+  cuenta?: 'activa' | 'migrado' | 'sin_clave';
   pedidos: number;
   total_comprado: number;
 }

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import express from 'express';
 import { pool } from './db.js';
+import { LEGACY_PREFIX, verifyWordPressHash } from './wphash.js';
 
 const scrypt = promisify(crypto.scrypt);
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
@@ -19,6 +20,10 @@ export async function hashPassword(password) {
   return `scrypt$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 export async function verifyPassword(password, stored) {
+  // Contraseña migrada de WordPress: se valida con el formato original
+  if (String(stored || '').startsWith(LEGACY_PREFIX)) {
+    return verifyWordPressHash(password, String(stored).slice(LEGACY_PREFIX.length));
+  }
   const [alg, saltB64, keyB64] = String(stored || '').split('$');
   if (alg !== 'scrypt' || !saltB64 || !keyB64) return false;
   const expected = Buffer.from(keyB64, 'base64');
@@ -134,7 +139,14 @@ export async function checkCredentials(email, password) {
   const [rows] = await pool.query('SELECT * FROM usuarios WHERE email = ?', [email]);
   const user = rows[0];
   const ok = await verifyPassword(password, user ? user.password_hash : await getDummyHash());
-  return user && ok ? user : null;
+  if (!user || !ok) return null;
+  // Primera vez que entra con la contraseña de WordPress: se re-cifra con scrypt
+  if (String(user.password_hash).startsWith(LEGACY_PREFIX)) {
+    const nuevo = await hashPassword(password);
+    await pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [nuevo, user.id]);
+    user.password_hash = nuevo;
+  }
+  return user;
 }
 
 // ---------- Administrador desde variables de entorno ----------
@@ -364,6 +376,7 @@ adminAuthRouter.get('/clientes', verificarAdmin, async (_req, res, next) => {
   try {
     const [rows] = await pool.query(`
       SELECT u.id, u.email, u.rol, u.nombre, u.telefono, u.ciudad, u.direccion, u.creado_en,
+             LEFT(u.password_hash, 3) AS pw,
              COUNT(p.id) AS pedidos, COALESCE(SUM(p.total), 0) AS total_comprado
       FROM usuarios u LEFT JOIN pedidos p ON p.usuario_id = u.id
       GROUP BY u.id ORDER BY u.creado_en DESC LIMIT 1000
@@ -372,6 +385,8 @@ adminAuthRouter.get('/clientes', verificarAdmin, async (_req, res, next) => {
       clientes: rows.map((r) => ({
         ...publicUser(r),
         creado_en: r.creado_en,
+        // 'wp:' = migrado de WordPress y aún no entra; '!si' = migrado sin contraseña
+        cuenta: r.pw === 'wp:' ? 'migrado' : String(r.pw).startsWith('!') ? 'sin_clave' : 'activa',
         pedidos: Number(r.pedidos),
         total_comprado: Number(r.total_comprado),
       })),
