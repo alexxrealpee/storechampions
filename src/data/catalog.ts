@@ -1,10 +1,10 @@
 import { BrandCardItem, OrderRecord, Product } from '../types/store';
 
 export const HERO_DESKTOP_IMAGE =
-  '/assets/aistudio/image_da1d9cbf.png';
+  '/assets/hero/hero-golden-goose.webp';
 
 export const HERO_MOBILE_IMAGE =
-  '/assets/aistudio/image_da1d9cbf.png';
+  '/assets/hero/hero-golden-goose.webp';
 
 export const PROMO_FLASH_BG =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuA7Cky_c5bJwMuBBB0EPOEXoNGhMbRDOSI4BrrjTR4YXytkgQmg9W2NxZSELkwkVc5w8GsuGU1e_KCUQYCJxwV-gvfCyeUOvXn1t6l24PTfpBOs9oXqyzT2o_A7eXA1lqoJSLwQK4s1QoLpv8yMk2QOce4Y94b3DfaDUOuyYRjjVu5tLOaZgShbhS59vcmo7zUktw7jV6iXh6aagGr_Xt4PenyCCedhqPHkc6vCft8';

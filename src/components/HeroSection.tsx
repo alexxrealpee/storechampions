@@ -98,7 +98,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <ResilientImage
             src={HERO_DESKTOP_IMAGE}
             alt="Zapatillas exclusivas Store Champions Colombia"
-            className="absolute inset-y-0 right-0 w-[56%] h-full object-cover object-[50%_75%]"
+            className="absolute inset-y-0 right-0 w-[56%] h-full object-cover object-[50%_62%]"
             fallbackTitle="Store Champions Colombia"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#f6f5f2] from-42% via-[#f6f5f2]/85 via-50% to-transparent to-62%" />
@@ -189,7 +189,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <ResilientImage
               src={HERO_MOBILE_IMAGE}
               alt="Zapatillas exclusivas Store Champions Colombia"
-              className="w-full h-full object-cover object-bottom"
+              className="w-full h-full object-cover object-[50%_58%]"
               fallbackTitle="Store Champions Colombia"
             />
             <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#f6f5f2] via-[#f6f5f2]/70 to-transparent pointer-events-none" />

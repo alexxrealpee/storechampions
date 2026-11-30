@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Home, Loader2, LogOut, Package, ShoppingBag, Store, Users } from 'lucide-react';
 import { AdminProduct, adminApi } from './api';
+import { HERO_DESKTOP_IMAGE } from '../data/catalog';
 import { Draft, emptyDraft, toDraft } from './productDraft';
 import { ConfirmProvider, ToastProvider, btnPrimary, input, label, useToast } from './ui';
 import { Inicio } from './views/Inicio';
@@ -93,7 +94,7 @@ function Login({ onLogin }: { onLogin: (email: string) => void }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-primary-container lg:block">
-        <img src="/assets/aistudio/image_da1d9cbf.png" alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 mix-blend-multiply" />
+        <img src={HERO_DESKTOP_IMAGE} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 mix-blend-multiply" />
         <div className="relative flex h-full flex-col justify-end p-12 text-white">
           <p className="max-w-sm font-display text-4xl font-extrabold leading-[1.05] tracking-tight">
             Tu tienda, tus pedidos y tus clientes en un solo lugar.
