@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import { pool, initDb, rowToProduct } from './db.js';
+import { uploadToImgHost, ImageHostError } from './imagehost.js';
+import { cleanProduct, num } from './products.js';
+import { wooRouter } from './woo.js';
 import { adminAuthRouter, authConfigured, cuentaRouter, syncAdminFromEnv, verificarAdmin } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
 const PORT = Number(process.env.PORT || process.env.API_PORT || 3000);
 
-const IMG_API_KEY = process.env.IMG_API_KEY || '';
-const IMG_UPLOAD_URL = process.env.IMG_UPLOAD_URL || 'https://img.linnk.pro/upload.php';
 
 if (!authConfigured()) {
   console.warn('[store-champions] Falta SESSION_SECRET (mín. 32 caracteres): cuentas y panel /admin bloqueados.');
@@ -24,6 +25,8 @@ if (!authConfigured()) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+// La importación de WooCommerce lleva su propio límite (lotes grandes con descripciones)
+app.use('/api/importar/woocommerce', wooRouter);
 app.use(express.json({ limit: '2mb' }));
 
 // ---------- Cuentas de clientes y administrador ----------
@@ -31,100 +34,6 @@ app.use('/api/cuenta', cuentaRouter);
 app.use('/api/admin', adminAuthRouter);
 
 // ---------- Productos ----------
-const BRAND_KEYS = new Set([
-  'nike', 'adidas', 'nb', 'jordan', 'on-cloud', 'bape', 'puma', 'asics', 'vans', 'salomon',
-  'dg', 'lv', 'off-white', 'hugo-boss', 'golden-goose', 'versace', 'balenciaga', 'gucci',
-  'dior', 'streetwear',
-]);
-const CATEGORIES = new Set(['todos', 'hombre', 'dama', 'unisex', 'importados', 'gama-alta', 'ofertas']);
-const GENDERS = new Set(['Hombre', 'Dama', 'Unisex']);
-const TIERS = new Set(['Gama Alta 1.1', 'Importado Premium', 'Streetwear Champions']);
-const AVAIL = new Set(['ESENCIAL', 'ÚLTIMOS PARES', 'GAMA ALTA 1.1']);
-
-const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const strList = (v, max = 40) =>
-  Array.isArray(v) ? v.map((x) => str(String(x), 300)).filter(Boolean).slice(0, max) : [];
-const num = (v) => {
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined;
-};
-const isUrl = (v) => /^(https?:\/\/|\/)[^\s]+$/i.test(v);
-
-function slugify(text) {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 70);
-}
-
-// Valida y normaliza un producto recibido del panel. Devuelve { product } o { error }.
-function cleanProduct(input, idFromUrl) {
-  const p = input || {};
-  const name = str(p.name, 200);
-  const price = num(p.price);
-  const image = str(p.image, 1000);
-  if (!name) return { error: 'El nombre es obligatorio' };
-  if (price === undefined || price <= 0) return { error: 'El precio debe ser mayor que 0' };
-  if (!image || !isUrl(image)) return { error: 'La imagen principal es obligatoria' };
-
-  const id = slugify(str(idFromUrl || p.id, 80) || name);
-  if (!id) return { error: 'No se pudo generar el identificador del producto' };
-
-  const sizes = strList(p.sizes);
-  const altImage = str(p.altImage, 1000);
-  const gallery = strList(p.gallery, 12).filter(isUrl);
-  const originalPrice = num(p.originalPrice);
-  const categories = strList(p.categories).filter((c) => CATEGORIES.has(c));
-  if (!categories.includes('todos')) categories.unshift('todos');
-
-  const product = {
-    id,
-    sku: str(p.sku, 60) || `SC-${id.slice(0, 20).toUpperCase()}`,
-    name,
-    brand: str(p.brand, 80) || 'Store Champions',
-    brandKey: BRAND_KEYS.has(p.brandKey) ? p.brandKey : 'streetwear',
-    subtitle: str(p.subtitle, 200),
-    gender: GENDERS.has(p.gender) ? p.gender : 'Unisex',
-    qualityTier: TIERS.has(p.qualityTier) ? p.qualityTier : 'Importado Premium',
-    categories,
-    price,
-    image,
-    sizes: sizes.length ? sizes : ['38', '39', '40', '41', '42'],
-    defaultSize: '',
-    description: str(p.description, 3000),
-    highlights: strList(p.highlights, 12),
-  };
-  product.defaultSize = sizes.includes(str(p.defaultSize, 10)) ? str(p.defaultSize, 10) : product.sizes[0];
-
-  if (originalPrice && originalPrice > price) {
-    product.originalPrice = originalPrice;
-    product.discountPercent = Math.round((1 - price / originalPrice) * 100);
-  }
-  if (altImage && isUrl(altImage)) product.altImage = altImage;
-  if (gallery.length) product.gallery = gallery;
-  const badge = str(p.badge, 40);
-  if (badge) product.badge = badge;
-  if (p.freeShipping) product.freeShipping = true;
-  if (p.isNewArrival) product.isNewArrival = true;
-  if (p.isFlashDeal) product.isFlashDeal = true;
-  if (AVAIL.has(p.availabilityTag)) product.availabilityTag = p.availabilityTag;
-  const styleTags = strList(p.styleTags, 10);
-  if (styleTags.length) product.styleTags = styleTags;
-  const colorway = strList(p.colorway, 10);
-  if (colorway.length) product.colorway = colorway;
-  if (Array.isArray(p.colors)) {
-    const colors = p.colors
-      .filter((c) => c && str(c.name, 40) && /^#[0-9a-f]{3,8}$/i.test(str(c.hex, 9)))
-      .slice(0, 10)
-      .map((c) => ({ name: str(c.name, 40), hex: str(c.hex, 9) }));
-    if (colors.length) product.colors = colors;
-  }
-  return { product };
-}
-
 const activeFlag = (v) => (v === false || v === 0 || v === '0' ? 0 : 1);
 
 // Pública: productos activos para la tienda
@@ -248,35 +157,13 @@ function uploadImages(req, res, next) {
 }
 
 app.post('/api/subir-imagen', verificarAdmin, uploadImages, async (req, res) => {
-  if (!IMG_API_KEY) return res.status(503).json({ error: 'Falta IMG_API_KEY en el servidor' });
   if (!req.files?.length) return res.status(400).json({ error: 'No llegó ninguna imagen' });
   try {
-    const form = new FormData();
-    for (const f of req.files) {
-      form.append('imagen[]', new Blob([f.buffer], { type: f.mimetype }), f.originalname);
-    }
-    const r = await fetch(IMG_UPLOAD_URL, {
-      method: 'POST',
-      headers: { 'X-API-Key': IMG_API_KEY },
-      body: form,
-      signal: AbortSignal.timeout(60_000),
-    });
-    const text = await r.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      console.error('[subir-imagen] respuesta no JSON de img.linnk.pro:', text.slice(0, 300));
-      return res.status(502).json({ error: 'El servidor de imágenes respondió algo inesperado' });
-    }
-    if (!r.ok || !data.ok) {
-      return res.status(r.ok ? 502 : r.status).json({ error: data.error || 'El servidor de imágenes rechazó la subida' });
-    }
-    const urls = Array.isArray(data.urls) ? data.urls : data.url ? [data.url] : [];
+    const urls = await uploadToImgHost(req.files);
     res.json({ ok: true, url: urls[0], urls });
   } catch (e) {
     console.error('[subir-imagen]', e.message);
-    res.status(500).json({ error: 'Fallo al subir la imagen' });
+    res.status(e instanceof ImageHostError ? e.status : 500).json({ error: e instanceof ImageHostError ? e.message : 'Fallo al subir la imagen' });
   }
 });
 

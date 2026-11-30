@@ -55,6 +55,15 @@ export async function initDb() {
       KEY idx_usuario (usuario_id, creado_en)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  // Imágenes externas ya re-subidas a img.linnk.pro (evita duplicarlas al repetir una migración)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS imagenes_migradas (
+      origen_hash CHAR(64) NOT NULL PRIMARY KEY,
+      origen TEXT NOT NULL,
+      url VARCHAR(1000) NOT NULL,
+      creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
 }
 
 export function rowToProduct(row) {

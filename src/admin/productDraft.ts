@@ -1,4 +1,4 @@
-import { BrandKey, CategorySegment, Product } from '../types/store';
+import { BrandKey, CategorySegment, Product, ProductVariant } from '../types/store';
 import { BRAND_CARDS, GAMA_ALTA_SHOWCASE } from '../data/catalog';
 import { AdminProduct } from './api';
 
@@ -51,6 +51,10 @@ export interface Draft {
   activo: boolean;
   orden: string;
   colors?: Product['colors'];
+  /** Variantes con precio y stock por talla (vienen de WooCommerce o se agregan aquí) */
+  variants: ProductVariant[];
+  /** Datos que el editor no muestra pero no se deben perder al guardar */
+  keep: Pick<Product, 'attributes' | 'source' | 'shipping'> & { stock?: number | null; inStock?: boolean };
 }
 
 export const emptyDraft = (): Draft => ({
@@ -80,6 +84,8 @@ export const emptyDraft = (): Draft => ({
   highlights: '',
   activo: true,
   orden: '0',
+  variants: [],
+  keep: {},
 });
 
 export const toDraft = (p: AdminProduct): Draft => ({
@@ -110,6 +116,8 @@ export const toDraft = (p: AdminProduct): Draft => ({
   activo: p.activo !== false,
   orden: String(p.orden ?? 0),
   colors: p.colors,
+  variants: p.variants ?? [],
+  keep: { attributes: p.attributes, source: p.source, shipping: p.shipping, stock: p.stock, inStock: p.inStock },
 });
 
 export const splitList = (s: string) =>
@@ -130,7 +138,9 @@ export const fromDraft = (d: Draft): AdminProduct => {
     gender: d.gender,
     qualityTier: d.qualityTier,
     categories: ['todos', ...d.categories],
-    price: Number(d.price.replace(/\D/g, '')),
+    price: d.variants.length
+      ? Math.min(...d.variants.map((v) => v.price).filter((n) => n > 0))
+      : Number(d.price.replace(/\D/g, '')),
     originalPrice: d.originalPrice ? Number(d.originalPrice.replace(/\D/g, '')) : undefined,
     badge: d.badge || undefined,
     freeShipping: d.freeShipping,
@@ -152,6 +162,12 @@ export const fromDraft = (d: Draft): AdminProduct => {
     colors: d.colors,
     activo: d.activo,
     orden: Number(d.orden) || 0,
+    ...(d.keep.attributes ? { attributes: d.keep.attributes } : {}),
+    ...(d.keep.source ? { source: d.keep.source } : {}),
+    ...(d.keep.shipping ? { shipping: d.keep.shipping } : {}),
+    ...(d.variants.length
+      ? { variants: d.variants }
+      : { stock: d.keep.stock ?? null, inStock: d.keep.inStock }),
   };
 };
 

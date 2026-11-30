@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, Link2, Loader2, Star, Trash2, X } from 'lucide-react';
-import { BrandKey, CategorySegment, Product } from '../../types/store';
+import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, Link2, Loader2, Plus, Star, Trash2, X } from 'lucide-react';
+import { BrandKey, CategorySegment, Product, ProductVariant } from '../../types/store';
 import { formatCOP } from '../../utils/format';
 import { ProductCard } from '../../components/ProductCard';
 import { adminApi, subirImagenes } from '../api';
@@ -73,7 +73,10 @@ export function ProductEditor({
   const save = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!d.name.trim()) return toast('Escribe el nombre del producto', 'error');
-    if (!(Number(d.price.replace(/\D/g, '')) > 0)) return toast('Escribe el precio', 'error');
+    if (d.variants.length) {
+      if (d.variants.some((v) => !(v.price > 0))) return toast('Cada talla necesita un precio', 'error');
+      if (d.variants.some((v) => !v.size?.trim())) return toast('Cada variante necesita su talla', 'error');
+    } else if (!(Number(d.price.replace(/\D/g, '')) > 0)) return toast('Escribe el precio', 'error');
     if (!d.images.length) return toast('Sube al menos una foto', 'error');
     setSaving(true);
     try {
@@ -111,13 +114,15 @@ export function ProductEditor({
   const discount = original > price && price > 0 ? Math.round((1 - price / original) * 100) : 0;
   const sizes = splitList(d.sizes);
 
+  const vMin = d.variants.length ? d.variants.reduce((a, b) => (b.price < a.price ? b : a)) : null;
   const preview: Product = {
     ...fromDraft(d),
     name: d.name || 'Nombre del producto',
-    price,
-    originalPrice: discount ? original : undefined,
-    discountPercent: discount || undefined,
-    sizes: sizes.length ? sizes : ['40'],
+    price: vMin ? vMin.price : price,
+    originalPrice: vMin ? vMin.originalPrice : discount ? original : undefined,
+    discountPercent: vMin ? (vMin.originalPrice ? Math.round((1 - vMin.price / vMin.originalPrice) * 100) : undefined) : discount || undefined,
+    inStock: d.variants.length ? d.variants.some((v) => v.available) : true,
+    sizes: d.variants.length ? [...new Set(d.variants.map((v) => v.size || ''))] : sizes.length ? sizes : ['40'],
     defaultSize: sizes.includes(d.defaultSize) ? d.defaultSize : sizes[0] ?? '40',
   };
 
@@ -301,8 +306,14 @@ export function ProductEditor({
           </Section>
 
           {/* Precio */}
-          <Section title="Precio">
+          {d.variants.length > 0 && (
+            <VariantsSection variants={d.variants} onChange={(v) => set('variants', v)} />
+          )}
+
+          <Section title={d.variants.length ? 'Etiquetas' : 'Precio'}>
             <div className="grid gap-4 sm:grid-cols-2">
+              {!d.variants.length && (
+                <>
               <div>
                 <label className={label} htmlFor="f-price">Precio de venta</label>
                 <div className="relative">
@@ -323,6 +334,8 @@ export function ProductEditor({
                   <p className="mt-1.5 text-xs text-primary">Debe ser mayor que el precio de venta</p>
                 ) : null}
               </div>
+                </>
+              )}
               <div>
                 <label className={label} htmlFor="f-badge">Etiqueta en la foto</label>
                 <input id="f-badge" className={input} placeholder="Nuevo, Últimos pares…" value={d.badge} onChange={(e) => set('badge', e.target.value)} />
@@ -338,8 +351,9 @@ export function ProductEditor({
           </Section>
 
           {/* Tallas y descripción */}
-          <Section title="Tallas y descripción">
+          <Section title={d.variants.length ? 'Descripción' : 'Tallas y descripción'}>
             <div className="grid gap-4 sm:grid-cols-2">
+              {d.variants.length ? null : (
               <div className="sm:col-span-2">
                 <label className={label} htmlFor="f-sizes">Tallas disponibles, separadas por coma</label>
                 <input id="f-sizes" className={input} value={d.sizes} onChange={(e) => set('sizes', e.target.value)} />
@@ -361,7 +375,22 @@ export function ProductEditor({
                     <span className="self-center text-xs text-secondary">Toca la talla que sale seleccionada</span>
                   </div>
                 )}
+                {sizes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      set(
+                        'variants',
+                        sizes.map((sz) => ({ size: sz, price: price || 0, originalPrice: original > price ? original : undefined, stock: null, available: true }))
+                      )
+                    }
+                    className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-container hover:underline cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" /> Manejar precio y stock por talla
+                  </button>
+                )}
               </div>
+              )}
               <div>
                 <label className={label} htmlFor="f-colors">Colores</label>
                 <input id="f-colors" className={input} placeholder="Blanco, Negro" value={d.colorway} onChange={(e) => set('colorway', e.target.value)} />
@@ -432,5 +461,95 @@ export function ProductEditor({
         </button>
       </div>
     </form>
+  );
+}
+
+// ---------- Tallas con precio y stock propios ----------
+function VariantsSection({ variants, onChange }: { variants: ProductVariant[]; onChange: (v: ProductVariant[]) => void }) {
+  const hasColor = variants.some((v) => v.color);
+  const upd = (i: number, patch: Partial<ProductVariant>) => onChange(variants.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+  const digits = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
+  const agotadas = variants.filter((v) => !v.available).length;
+  const cell = 'h-10 w-full rounded-lg border border-border-subtle bg-white px-2.5 text-sm tabular-nums outline-none focus:border-on-surface';
+
+  return (
+    <Section
+      title="Tallas, precio y stock"
+      hint={`${variants.length} ${variants.length === 1 ? 'variante' : 'variantes'}${agotadas ? `, ${agotadas} agotadas` : ''}. Deja el stock vacío si no lo controlas.`}
+    >
+      <div className="-mx-5 overflow-x-auto px-5">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="text-left text-[12px] text-secondary">
+              <th className="pb-2 pr-2 font-semibold">Talla</th>
+              {hasColor && <th className="pb-2 pr-2 font-semibold">Color</th>}
+              <th className="pb-2 pr-2 font-semibold">Precio</th>
+              <th className="pb-2 pr-2 font-semibold">Precio antes</th>
+              <th className="pb-2 pr-2 font-semibold">Stock</th>
+              <th className="pb-2 pr-2 font-semibold">Disponible</th>
+              <th className="pb-2"><span className="sr-only">Quitar</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {variants.map((v, i) => (
+              <tr key={i} className={v.available ? '' : 'opacity-60'}>
+                <td className="py-1 pr-2 w-20">
+                  <input aria-label="Talla" className={cell} value={v.size ?? ''} onChange={(e) => upd(i, { size: e.target.value })} />
+                </td>
+                {hasColor && (
+                  <td className="py-1 pr-2">
+                    <input aria-label="Color" className={cell} value={v.color ?? ''} onChange={(e) => upd(i, { color: e.target.value || undefined })} />
+                  </td>
+                )}
+                <td className="py-1 pr-2">
+                  <input aria-label={`Precio talla ${v.size}`} inputMode="numeric" className={cell} value={v.price || ''} onChange={(e) => upd(i, { price: digits(e.target.value) })} />
+                </td>
+                <td className="py-1 pr-2">
+                  <input
+                    aria-label={`Precio antes talla ${v.size}`}
+                    inputMode="numeric"
+                    className={`${cell} ${v.originalPrice && v.originalPrice <= v.price ? 'border-primary' : ''}`}
+                    value={v.originalPrice || ''}
+                    onChange={(e) => upd(i, { originalPrice: digits(e.target.value) || undefined })}
+                  />
+                </td>
+                <td className="py-1 pr-2 w-24">
+                  <input
+                    aria-label={`Stock talla ${v.size}`}
+                    inputMode="numeric"
+                    placeholder="Sin control"
+                    className={cell}
+                    value={v.stock ?? ''}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/[^\d]/g, '');
+                      const stock = raw === '' ? null : Number(raw);
+                      upd(i, { stock, available: stock === null ? v.available : stock > 0 });
+                    }}
+                  />
+                </td>
+                <td className="py-1 pr-2 w-24">
+                  <Switch checked={v.available} onChange={(val) => upd(i, { available: val })} label={`Talla ${v.size} disponible`} />
+                </td>
+                <td className="py-1 w-10">
+                  <button type="button" onClick={() => onChange(variants.filter((_, j) => j !== i))} className="grid h-9 w-9 place-items-center rounded-full text-secondary hover:bg-surface-container hover:text-primary cursor-pointer" aria-label={`Quitar talla ${v.size}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          const last = variants[variants.length - 1];
+          onChange([...variants, { size: '', price: last?.price ?? 0, originalPrice: last?.originalPrice, stock: null, available: true }]);
+        }}
+        className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-container hover:underline cursor-pointer"
+      >
+        <Plus className="h-4 w-4" /> Agregar talla
+      </button>
+    </Section>
   );
 }

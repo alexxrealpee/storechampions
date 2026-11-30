@@ -1,3 +1,5 @@
+import type { Product, ProductVariant } from '../types/store';
+
 export function formatCOP(amount: number): string {
   const formatted = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
@@ -19,4 +21,29 @@ export function buildWhatsAppUrl(message: string, phone = '573243978705'): strin
 export function generateOrderCode(): string {
   const randomDigits = Math.floor(100000 + Math.random() * 900000);
   return `SC-${new Date().getFullYear()}-${randomDigits}`;
+}
+
+// ---------- Variantes (talla/color con precio y stock propios) ----------
+
+/** Variante que corresponde a una talla (y color, si aplica). */
+export function variantFor(product: Product, size?: string, color?: string): ProductVariant | undefined {
+  const list = product.variants;
+  if (!list?.length) return undefined;
+  const bySize = list.filter((v) => !v.size || v.size === size);
+  if (color) {
+    const exact = bySize.find((v) => v.color === color);
+    if (exact) return exact;
+  }
+  return bySize.find((v) => v.available) ?? bySize[0];
+}
+
+/** Precio de venta para una talla/color concreta (o el del producto si no tiene variantes). */
+export function priceFor(product: Product, size?: string, color?: string): number {
+  return variantFor(product, size, color)?.price ?? product.price;
+}
+
+/** ¿Hay unidades de esa talla? Sin variantes, depende del stock general. */
+export function isSizeAvailable(product: Product, size: string): boolean {
+  if (!product.variants?.length) return product.inStock !== false;
+  return product.variants.some((v) => (!v.size || v.size === size) && v.available);
 }

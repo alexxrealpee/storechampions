@@ -36,6 +36,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const isFlash = variant === 'flash-deal' || Boolean(product.discountPercent);
 
+  const hasPriceRange = !!product.variants && new Set(product.variants.map((v) => v.price)).size > 1;
+  const soldOut = product.inStock === false;
+
   return (
     <article className="group bg-surface-card rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col border border-border-subtle/50">
       {/* Image Container */}
@@ -44,7 +47,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         className="relative w-full aspect-square bg-surface-container overflow-hidden cursor-pointer"
       >
         {/* Single clean corner tag */}
-        {product.badge && (
+        {soldOut ? (
+          <span className="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-md text-[10px] uppercase font-extrabold tracking-wider text-on-primary bg-badge-new">
+            Agotado
+          </span>
+        ) : product.badge && (
           <span
             className={`absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-md text-[10px] uppercase font-extrabold tracking-wider text-on-primary ${
               product.discountPercent || product.badge === 'MÁS VENDIDO'
@@ -132,6 +139,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 product.originalPrice ? 'text-badge-discount' : 'text-on-surface'
               }`}
             >
+              {hasPriceRange && <span className="font-semibold text-xs text-on-surface-variant mr-1">Desde</span>}
               <span className="hidden sm:inline">{formatCOP(product.price)}</span>
               <span className="sm:hidden">{formatCOPShort(product.price)} COP</span>
             </span>

@@ -34,6 +34,26 @@ export interface ColorOption {
   hex: string;
 }
 
+/** Variación con precio y stock propios (p. ej. una talla importada de WooCommerce). */
+export interface ProductVariant {
+  id?: string;
+  sku?: string;
+  size?: string;
+  color?: string;
+  attributes?: Record<string, string>;
+  price: number;
+  originalPrice?: number;
+  /** null = no se controla el stock */
+  stock: number | null;
+  available: boolean;
+  image?: string;
+}
+
+export interface ProductAttribute {
+  name: string;
+  options: string[];
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -62,6 +82,12 @@ export interface Product {
   availabilityTag?: 'ESENCIAL' | 'ÚLTIMOS PARES' | 'GAMA ALTA 1.1';
   description: string;
   highlights: string[];
+  variants?: ProductVariant[];
+  attributes?: ProductAttribute[];
+  stock?: number | null;
+  inStock?: boolean;
+  shipping?: { weight?: string; length?: string; width?: string; height?: string };
+  source?: { platform: string; id?: number; url?: string; importedAt?: string };
 }
 
 export interface BrandCardItem {

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { Product } from '../types/store';
-import { buildWhatsAppUrl, formatCOP, formatCOPShort } from '../utils/format';
+import { buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 
 interface ProductDetailModalProps {
@@ -30,9 +30,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onOpenSizeGuide,
   onClose,
 }) => {
-  const [selectedSize, setSelectedSize] = useState(product.defaultSize);
+  const [selectedSize, setSelectedSize] = useState(
+    isSizeAvailable(product, product.defaultSize)
+      ? product.defaultSize
+      : product.sizes.find((sz) => isSizeAvailable(product, sz)) ?? product.defaultSize
+  );
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name);
   const [activeImg, setActiveImg] = useState(product.image);
+  const variant = variantFor(product, selectedSize, selectedColor);
+  const unitPrice = variant?.price ?? product.price;
+  const unitOriginal = variant ? variant.originalPrice : product.originalPrice;
+  const soldOut = !isSizeAvailable(product, selectedSize);
+  const lowStock = variant && typeof variant.stock === 'number' && variant.stock > 0 && variant.stock <= 3 ? variant.stock : 0;
+  const extraAttributes = (product.attributes ?? []).filter(
+    (a) => !/talla|size|n[uú]mero|color|colour|marca|brand/i.test(a.name)
+  );
 
   const images = [
     product.image,
@@ -41,13 +53,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   ];
 
   const handleBuyNow = () => {
+    if (soldOut) return;
     onAddToCart(product, selectedSize, selectedColor);
     onClose();
   };
 
   const whatsappText = `Hola Store Champions! Quiero pedir: ${product.name} (SKU: ${product.sku}), Talla ${selectedSize}${
     selectedColor ? `, Color ${selectedColor}` : ''
-  } por ${formatCOP(product.price)}.`;
+  } por ${formatCOP(unitPrice)}.`;
 
   return (
     <div
@@ -133,11 +146,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
               <div className="flex items-baseline gap-3">
                 <span className="font-display text-2xl font-extrabold text-on-surface tabular-nums">
-                  {formatCOP(product.price)}
+                  {formatCOP(unitPrice)}
                 </span>
-                {product.originalPrice && (
+                {unitOriginal && unitOriginal > unitPrice && (
                   <span className="text-sm line-through text-on-surface-variant tabular-nums">
-                    {formatCOPShort(product.originalPrice)}
+                    {formatCOPShort(unitOriginal)}
                   </span>
                 )}
               </div>
@@ -196,21 +209,50 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {product.sizes.map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setSelectedSize(sz)}
-                      className={`min-w-10 h-10 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer tabular-nums ${
-                        selectedSize === sz
-                          ? 'bg-badge-new text-on-primary'
-                          : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  ))}
+                  {product.sizes.map((sz) => {
+                    const available = isSizeAvailable(product, sz);
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSize(sz);
+                          const img = variantFor(product, sz, selectedColor)?.image;
+                          if (img) setActiveImg(img);
+                        }}
+                        aria-pressed={selectedSize === sz}
+                        aria-label={available ? `Talla ${sz}` : `Talla ${sz}, agotada`}
+                        title={available ? undefined : 'Agotada'}
+                        className={`min-w-10 h-10 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer tabular-nums ${
+                          selectedSize === sz
+                            ? available
+                              ? 'bg-badge-new text-on-primary'
+                              : 'bg-surface-container-highest text-on-surface-variant ring-2 ring-on-surface-variant line-through'
+                            : available
+                              ? 'bg-surface-container text-on-surface hover:bg-surface-container-high'
+                              : 'bg-surface-container/60 text-on-surface-variant/50 line-through'
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  })}
                 </div>
+                {soldOut ? (
+                  <p className="mt-2 text-xs font-semibold text-primary">Talla {selectedSize} agotada. Elige otra o pregúntanos por WhatsApp.</p>
+                ) : lowStock ? (
+                  <p className="mt-2 text-xs font-semibold text-primary">Quedan {lowStock} {lowStock === 1 ? 'par' : 'pares'} en talla {selectedSize}</p>
+                ) : null}
+                {extraAttributes.length > 0 && (
+                  <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                    {extraAttributes.map((a) => (
+                      <React.Fragment key={a.name}>
+                        <dt className="font-bold text-on-surface-variant">{a.name}</dt>
+                        <dd className="text-on-surface">{a.options.join(', ')}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                )}
               </div>
             </div>
 
@@ -231,10 +273,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="flex-1 bg-primary-container text-on-primary py-3 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
+                  disabled={soldOut}
+                  className="flex-1 bg-primary-container text-on-primary py-3 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  <span>Añadir al Carrito · {selectedSize}</span>
+                  <span>{soldOut ? `Talla ${selectedSize} agotada` : `Añadir al Carrito · ${selectedSize}`}</span>
                 </button>
                 <button
                   type="button"

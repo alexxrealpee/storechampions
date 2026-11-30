@@ -1,3 +1,4 @@
+import { priceFor } from './utils/format';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -193,7 +194,7 @@ export default function App() {
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartSubtotal = cart.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) => sum + priceFor(item.product, item.size, item.color) * item.quantity,
     0
   );
 

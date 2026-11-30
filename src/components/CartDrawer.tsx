@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { COLOMBIAN_CITIES, COURIERS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
-import { buildWhatsAppUrl, formatCOP, generateOrderCode } from '../utils/format';
+import { buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 import { useAccount } from '../account/AccountContext';
 
@@ -64,7 +64,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + priceFor(item.product, item.size, item.color) * item.quantity, 0);
   const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING;
   const total = subtotal + shippingCost;
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
@@ -101,7 +101,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         size: i.size,
         color: i.color,
         quantity: i.quantity,
-        unitPrice: i.product.price,
+        unitPrice: priceFor(i.product, i.size, i.color),
       })),
       subtotal,
       shippingCost,
@@ -351,7 +351,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         </div>
 
                         <span className="font-display text-sm font-extrabold text-on-surface tabular-nums">
-                          {formatCOP(item.product.price * item.quantity)}
+                          {formatCOP(priceFor(item.product, item.size, item.color) * item.quantity)}
                         </span>
                       </div>
                     </div>
