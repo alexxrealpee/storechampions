@@ -119,13 +119,15 @@ export default function App() {
   }, []);
 
   const navigateToPage = (page: AppPage) => {
+    const changing = page !== currentPage;
     setCurrentPage(page);
     const targetHash = page === 'catalog' ? '#/catalogo' : '#/inicio';
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
     }
     setActiveMobileTab(page === 'catalog' ? 'catalogo' : 'inicio');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Al cambiar de página se salta arriba al instante (con animación el catálogo cargaría tandas de más)
+    window.scrollTo({ top: 0, behavior: changing ? ('instant' as ScrollBehavior) : 'smooth' });
   };
 
   const handleSelectCategory = (cat: CategorySegment, openCatalogPage = true) => {
@@ -198,8 +200,13 @@ export default function App() {
     0
   );
 
-  const newArrivals = useMemo(() => PRODUCTS.filter((p) => p.isNewArrival), []);
-  const flashDeals = useMemo(() => PRODUCTS.filter((p) => p.isFlashDeal), []);
+  // La portada muestra solo un adelanto de cada sección; el catálogo completo va en su página
+  const newArrivals = useMemo(() => PRODUCTS.filter((p) => p.isNewArrival && p.inStock !== false).slice(0, 8), []);
+  const flashDeals = useMemo(() => PRODUCTS.filter((p) => p.isFlashDeal && p.inStock !== false).slice(0, 8), []);
+  const homeCatalog = useMemo(
+    () => PRODUCTS.filter((p) => !p.isNewArrival && !p.isFlashDeal && p.inStock !== false).slice(0, 12),
+    []
+  );
 
   const resetAllFilters = () => {
     setActiveCategory('todos');
@@ -540,7 +547,7 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                {PRODUCTS.filter((p) => !p.isNewArrival && !p.isFlashDeal).map((product) => (
+                {homeCatalog.map((product) => (
                   <ProductCard
                     key={product.id}
                     product={product}
@@ -552,6 +559,19 @@ export default function App() {
                   />
                 ))}
               </div>
+
+              {PRODUCTS.length > homeCatalog.length && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => navigateToPage('catalog')}
+                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#111111] text-white text-sm font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Ver los {PRODUCTS.length.toLocaleString('es-CO')} productos del catálogo
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </section>
 
             <GamaAltaShowcase

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Heart,
@@ -144,6 +144,27 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
     searchQuery,
     sortBy,
   ]);
+
+  // Se muestran por tandas: 24 y luego más al bajar (con 1.800+ productos no se dibujan todos)
+  const PAGE_SIZE = 24;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setVisibleCount(PAGE_SIZE), [filteredProducts]);
+  const visibleProducts = filteredProducts.slice(0, visibleCount);
+  const remaining = filteredProducts.length - visibleProducts.length;
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || remaining <= 0 || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setVisibleCount((c) => c + PAGE_SIZE);
+      },
+      { rootMargin: '800px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [remaining, visibleCount]);
+
 
   const activeLocalFilterCount =
     (activeCategory !== 'todos' ? 1 : 0) +
@@ -551,7 +572,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
-              {filteredProducts.map((product) => {
+              {visibleProducts.map((product) => {
                 const isWishlisted = wishlistIds.includes(product.id);
                 const isAdded = addedId === product.id;
                 const tag = product.availabilityTag || 'ESENCIAL';
@@ -668,6 +689,21 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
                   </article>
                 );
               })}
+            </div>
+          )}
+
+          {remaining > 0 && (
+            <div ref={sentinelRef} className="flex flex-col items-center gap-2 pt-6 pb-2 [overflow-anchor:none]">
+              <p className="text-xs text-secondary tabular-nums">
+                Mostrando {visibleProducts.length} de {filteredProducts.length}
+              </p>
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="px-6 py-2.5 rounded-full border border-[#111111] text-xs font-bold text-[#111111] hover:bg-[#111111] hover:text-white transition-colors cursor-pointer"
+              >
+                Cargar más ({remaining > PAGE_SIZE ? PAGE_SIZE : remaining} de {remaining} restantes)
+              </button>
             </div>
           )}
         </div>

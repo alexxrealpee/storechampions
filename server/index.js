@@ -36,6 +36,17 @@ app.use('/api/admin', adminAuthRouter);
 // ---------- Productos ----------
 const activeFlag = (v) => (v === false || v === 0 || v === '0' ? 0 : 1);
 
+// Para la tienda no hacen falta los datos internos de la migración ni los de cada variación
+function forStore(p) {
+  const { source, ...rest } = p;
+  if (rest.variants) {
+    rest.variants = rest.variants.map(({ size, color, price, originalPrice, stock, available, image }) => ({
+      size, color, price, originalPrice, stock, available, image,
+    }));
+  }
+  return rest;
+}
+
 // Pública: productos activos para la tienda
 app.get('/api/productos', async (_req, res) => {
   try {
@@ -43,7 +54,7 @@ app.get('/api/productos', async (_req, res) => {
       'SELECT * FROM productos WHERE activo = 1 ORDER BY orden ASC, creado_en DESC'
     );
     res.set('Cache-Control', 'public, max-age=30');
-    res.json({ productos: rows.map(rowToProduct) });
+    res.json({ productos: rows.map((r) => forStore(rowToProduct(r))) });
   } catch (e) {
     console.error('[GET /api/productos]', e.message);
     res.status(500).json({ error: 'No se pudieron cargar los productos' });

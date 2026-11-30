@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .aistudio/
+
+# Capturas sueltas en la raíz (pruebas)
+/*.png
