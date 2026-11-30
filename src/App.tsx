@@ -595,6 +595,10 @@ export default function App() {
         onToggleWishlist={handleToggleWishlist}
         onSelectProduct={(p) => setActiveModal({ type: 'product', product: p })}
         onSelectBrand={(b) => handleSelectBrand(b)}
+        onBrowseCatalog={() => {
+          setActiveModal(null);
+          navigateToPage('catalog');
+        }}
       />
 
       <CartDrawer

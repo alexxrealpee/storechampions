@@ -1,0 +1,196 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, MessageCircle, PackageOpen } from 'lucide-react';
+import { formatCOP } from '../../utils/format';
+import { ORDER_STEPS } from '../../account/AccountPanel';
+import { AdminPedido, adminApi } from '../api';
+import { Chips, EmptyState, PageHeader, SearchBox, Spinner, btnGhost, card, fechaCorta, useToast, waLink } from '../ui';
+
+type Filtro = 'todos' | '0' | '1' | '2' | '3';
+
+function StepControl({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
+  return (
+    <div role="radiogroup" aria-label="Estado del pedido" className="grid grid-cols-4 gap-1 rounded-xl bg-surface-container p-1">
+      {ORDER_STEPS.map((s, i) => (
+        <button
+          key={s}
+          type="button"
+          role="radio"
+          aria-checked={value === i}
+          disabled={disabled}
+          onClick={() => onChange(i)}
+          className={`h-9 rounded-lg px-1 text-[12px] font-bold transition cursor-pointer disabled:cursor-wait sm:text-[13px] ${
+            value === i ? 'bg-white text-on-surface shadow-sm' : i < value ? 'text-badge-shipping' : 'text-secondary hover:text-on-surface'
+          }`}
+        >
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido, step: number) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const step = p.statusStep ?? 0;
+  const units = p.items.reduce((n, i) => n + i.quantity, 0);
+  const nombre = p.customerName || p.cliente.nombre;
+  const wa = waLink(p.phone || p.cliente.telefono, `Hola ${nombre}, te escribimos de Store Champions por tu pedido ${p.id}.`);
+
+  return (
+    <li className="flex flex-col">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 p-4 text-left hover:bg-surface-container-low/60 cursor-pointer"
+      >
+        <span
+          className={`h-2.5 w-2.5 shrink-0 rounded-full ${step === 3 ? 'bg-badge-shipping' : step === 0 ? 'bg-primary-container' : 'bg-amber-500'}`}
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{nombre}</p>
+          <p className="truncate text-[13px] text-secondary">
+            <span className="font-mono">{p.id}</span>, {fechaCorta(p.creadoEn)}
+          </p>
+        </div>
+        <div className="hidden text-right sm:block">
+          <p className="font-semibold tabular-nums">{formatCOP(p.total)}</p>
+          <p className="text-[13px] text-secondary">{units} {units === 1 ? 'par' : 'pares'}</p>
+        </div>
+        <span className="hidden w-28 text-right text-[13px] font-bold md:block">{ORDER_STEPS[step]}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-secondary transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="grid gap-5 border-t border-border-subtle bg-surface-container-low/50 p-4 lg:grid-cols-[1fr_340px]">
+          <div className="flex flex-col gap-4">
+            <ul className="divide-y divide-border-subtle rounded-xl bg-white">
+              {p.items.map((i, idx) => (
+                <li key={idx} className="flex justify-between gap-3 px-3.5 py-2.5 text-sm">
+                  <span>
+                    {i.quantity}× {i.name}
+                    <span className="block text-xs text-secondary">Talla {i.size}{i.color ? `, ${i.color}` : ''}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatCOP(i.unitPrice * i.quantity)}</span>
+                </li>
+              ))}
+              <li className="flex justify-between px-3.5 py-2.5 text-sm">
+                <span className="text-secondary">Envío</span>
+                <span className="tabular-nums">{p.shippingCost ? formatCOP(p.shippingCost) : 'Gratis'}</span>
+              </li>
+              <li className="flex justify-between px-3.5 py-2.5 font-bold">
+                <span>Total</span>
+                <span className="tabular-nums">{formatCOP(p.total)}</span>
+              </li>
+            </ul>
+          </div>
+          <div className="flex flex-col gap-4">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              <dt className="text-secondary">Entregar a</dt>
+              <dd className="font-semibold">{nombre}</dd>
+              <dt className="text-secondary">Dirección</dt>
+              <dd>{p.address}, {p.city}</dd>
+              <dt className="text-secondary">Teléfono</dt>
+              <dd>{p.phone || p.cliente.telefono || 'Sin teléfono'}</dd>
+              <dt className="text-secondary">Correo</dt>
+              <dd className="break-all">{p.cliente.email}</dd>
+              <dt className="text-secondary">Pago</dt>
+              <dd>{p.paymentMethod}</dd>
+              <dt className="text-secondary">Envío por</dt>
+              <dd>{p.courier}</dd>
+            </dl>
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold">Estado (el cliente lo ve en su cuenta)</p>
+              <StepControl
+                value={step}
+                disabled={busy}
+                onChange={async (v) => {
+                  if (v === step) return;
+                  setBusy(true);
+                  await onEstado(p, v);
+                  setBusy(false);
+                }}
+              />
+            </div>
+            {wa && (
+              <a href={wa} target="_blank" rel="noreferrer" className={btnGhost}>
+                <MessageCircle className="h-4 w-4 text-whatsapp-green" /> Escribir al cliente
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function Pedidos() {
+  const [pedidos, setPedidos] = useState<AdminPedido[] | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const [q, setQ] = useState('');
+  const toast = useToast();
+
+  useEffect(() => {
+    adminApi.pedidos().then((r) => setPedidos(r.pedidos)).catch((e) => toast(e.message, 'error'));
+  }, []);
+
+  const lista = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (pedidos ?? []).filter((p) => {
+      if (filtro !== 'todos' && String(p.statusStep ?? 0) !== filtro) return false;
+      if (!t) return true;
+      return [p.id, p.customerName, p.cliente.nombre, p.cliente.email, p.city, p.phone].some((v) => v?.toLowerCase().includes(t));
+    });
+  }, [pedidos, filtro, q]);
+
+  const onEstado = async (p: AdminPedido, step: number) => {
+    try {
+      await adminApi.setEstado(p.pedidoId, step);
+      setPedidos((list) => list?.map((x) => (x.pedidoId === p.pedidoId ? { ...x, statusStep: step } : x)) ?? null);
+      toast(`Pedido ${p.id}: ${ORDER_STEPS[step]}`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  };
+
+  if (!pedidos) return <Spinner />;
+  const count = (s: number) => pedidos.filter((p) => (p.statusStep ?? 0) === s).length;
+
+  return (
+    <div>
+      <PageHeader title="Pedidos" subtitle={`${pedidos.length} en total, de clientes con cuenta`} />
+      {pedidos.length === 0 ? (
+        <EmptyState
+          icon={PackageOpen}
+          title="Todavía no hay pedidos"
+          body="Aquí verás cada pedido hecho por un cliente con cuenta, con su dirección y su estado de envío."
+        />
+      ) : (
+        <>
+          <div className="mb-4 flex flex-col gap-3">
+            <SearchBox value={q} onChange={setQ} placeholder="Buscar por cliente, código o ciudad" />
+            <Chips
+              value={filtro}
+              onChange={setFiltro}
+              options={[
+                { key: 'todos', label: 'Todos', count: pedidos.length },
+                ...ORDER_STEPS.map((s, i) => ({ key: String(i) as Filtro, label: s, count: count(i) })),
+              ]}
+            />
+          </div>
+          {lista.length === 0 ? (
+            <p className={`${card} p-8 text-center text-sm text-secondary`}>Ningún pedido coincide con la búsqueda.</p>
+          ) : (
+            <ul className={`${card} divide-y divide-border-subtle overflow-hidden`}>
+              {lista.map((p) => (
+                <PedidoRow key={p.pedidoId} p={p} onEstado={onEstado} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

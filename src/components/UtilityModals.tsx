@@ -35,6 +35,7 @@ interface UtilityModalsProps {
   onToggleWishlist: (id: string) => void;
   onSelectProduct: (product: Product) => void;
   onSelectBrand: (brand: BrandKey) => void;
+  onBrowseCatalog?: () => void;
 }
 
 // Pedidos de ejemplo del diseño: no se muestran en la cuenta del cliente
@@ -55,6 +56,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onToggleWishlist,
   onSelectProduct,
   onSelectBrand,
+  onBrowseCatalog,
 }) => {
   const [trackingQuery, setTrackingQuery] = useState(
     modal?.type === 'tracking' && modal.initialCode ? modal.initialCode : orders[0]?.id || 'SC-2026-1042'
@@ -443,7 +445,10 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
           {/* ACCOUNT */}
           {modal.type === 'account' && (
-            <AccountPanel localOrders={orders.filter((o) => !DEMO_ORDER_IDS.has(o.id))} />
+            <AccountPanel
+              localOrders={orders.filter((o) => !DEMO_ORDER_IDS.has(o.id))}
+              onBrowse={onBrowseCatalog}
+            />
           )}
 
           {/* FAQ */}

@@ -1,4 +1,4 @@
-import { Product } from '../types/store';
+import { OrderRecord, Product } from '../types/store';
 
 export type AdminProduct = Product & { activo?: boolean; orden?: number };
 
@@ -33,7 +33,24 @@ export interface Cliente {
   total_comprado: number;
 }
 
+export type AdminPedido = OrderRecord & {
+  pedidoId: number;
+  creadoEn: string;
+  cliente: { id: number; nombre: string; email: string; telefono: string };
+};
+
+export interface Resumen {
+  productos: { total: number; activos: number };
+  clientes: number;
+  pedidos: { total: number; ventas: number };
+  ultimos30: { pedidos: number; ventas: number };
+}
+
 export const adminApi = {
+  resumen: () => request<Resumen>('/api/admin/resumen'),
+  pedidos: () => request<{ pedidos: AdminPedido[] }>('/api/admin/pedidos'),
+  setEstado: (pedidoId: number, statusStep: number) =>
+    request<{ ok: boolean }>(`/api/admin/pedidos/${pedidoId}/estado`, json('PUT', { statusStep })),
   clientes: () => request<{ clientes: Cliente[] }>('/api/admin/clientes'),
   me: () => request<{ email: string }>('/api/admin/me'),
   login: (email: string, password: string) =>

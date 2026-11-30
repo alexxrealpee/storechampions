@@ -9,6 +9,7 @@ export interface Usuario {
   telefono: string;
   ciudad: string;
   direccion: string;
+  creado_en?: string;
 }
 
 export interface PerfilInput {

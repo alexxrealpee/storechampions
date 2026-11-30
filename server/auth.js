@@ -77,6 +77,7 @@ const publicUser = (u) => ({
   telefono: u.telefono,
   ciudad: u.ciudad,
   direccion: u.direccion,
+  creado_en: u.creado_en,
 });
 
 async function loadSessionUser(req) {
@@ -374,6 +375,67 @@ adminAuthRouter.get('/clientes', verificarAdmin, async (_req, res, next) => {
         pedidos: Number(r.pedidos),
         total_comprado: Number(r.total_comprado),
       })),
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ---------- Pedidos (administrador) ----------
+const pedidoRow = (r) => ({
+  ...JSON.parse(r.datos),
+  pedidoId: r.id,
+  creadoEn: r.creado_en,
+  cliente: { id: r.usuario_id, nombre: r.nombre, email: r.email, telefono: r.telefono },
+});
+
+adminAuthRouter.get('/pedidos', verificarAdmin, async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT p.id, p.usuario_id, p.datos, p.creado_en, u.nombre, u.email, u.telefono
+      FROM pedidos p JOIN usuarios u ON u.id = p.usuario_id
+      ORDER BY p.creado_en DESC LIMIT 500
+    `);
+    res.json({ pedidos: rows.map(pedidoRow) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+adminAuthRouter.put('/pedidos/:id/estado', verificarAdmin, async (req, res, next) => {
+  try {
+    const step = Number(req.body?.statusStep);
+    if (!Number.isInteger(step) || step < 0 || step > 3) {
+      return res.status(400).json({ error: 'Estado no válido' });
+    }
+    const [rows] = await pool.query('SELECT id, datos FROM pedidos WHERE id = ?', [Number(req.params.id)]);
+    if (!rows[0]) return res.status(404).json({ error: 'Pedido no encontrado' });
+    const datos = { ...JSON.parse(rows[0].datos), statusStep: step };
+    await pool.query('UPDATE pedidos SET datos = ? WHERE id = ?', [JSON.stringify(datos), rows[0].id]);
+    res.json({ ok: true, statusStep: step });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Resumen para la pantalla de inicio del panel
+adminAuthRouter.get('/resumen', verificarAdmin, async (_req, res, next) => {
+  try {
+    const [[prod]] = await pool.query(
+      'SELECT COUNT(*) AS total, COALESCE(SUM(activo), 0) AS activos FROM productos'
+    );
+    const [[cli]] = await pool.query("SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'cliente'");
+    const [[ped]] = await pool.query(
+      'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos'
+    );
+    const [[mes]] = await pool.query(
+      'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos WHERE creado_en >= DATE_SUB(NOW(), INTERVAL 30 DAY)'
+    );
+    res.json({
+      productos: { total: Number(prod.total), activos: Number(prod.activos) },
+      clientes: Number(cli.total),
+      pedidos: { total: Number(ped.total), ventas: Number(ped.ventas) },
+      ultimos30: { pedidos: Number(mes.total), ventas: Number(mes.ventas) },
     });
   } catch (e) {
     next(e);
