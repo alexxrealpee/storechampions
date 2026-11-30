@@ -10,7 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "start": "node server/index.js",
-    "server": "node --watch server/index.js"
+    "server": "node --watch server/index.js",
+    "postinstall": "vite build"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
