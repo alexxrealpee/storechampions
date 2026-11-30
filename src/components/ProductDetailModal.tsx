@@ -34,7 +34,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name);
   const [activeImg, setActiveImg] = useState(product.image);
 
-  const images = [product.image, ...(product.altImage ? [product.altImage] : [])];
+  const images = [
+    product.image,
+    ...(product.altImage ? [product.altImage] : []),
+    ...(product.gallery ?? []),
+  ];
 
   const handleBuyNow = () => {
     onAddToCart(product, selectedSize, selectedColor);

@@ -53,6 +53,7 @@ export interface Product {
   isFlashDeal?: boolean;
   image: string;
   altImage?: string;
+  gallery?: string[];
   sizes: string[];
   defaultSize: string;
   colors?: ColorOption[];

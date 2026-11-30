@@ -1,0 +1,35 @@
+// Conexión a MySQL de Hostinger. Datos en variables de entorno:
+// DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+import mysql from 'mysql2/promise';
+
+export const pool = mysql.createPool({
+  host: process.env.DB_HOST || 'localhost',
+  port: Number(process.env.DB_PORT || 3306),
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  charset: 'utf8mb4',
+  waitForConnections: true,
+  connectionLimit: 5,
+});
+
+// Crea la tabla si no existe. Las imágenes NO se guardan aquí:
+// solo sus URLs de img.linnk.pro, dentro del JSON del producto.
+export async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS productos (
+      id VARCHAR(80) NOT NULL PRIMARY KEY,
+      datos LONGTEXT NOT NULL,
+      activo TINYINT(1) NOT NULL DEFAULT 1,
+      orden INT NOT NULL DEFAULT 0,
+      creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY idx_activo_orden (activo, orden)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+}
+
+export function rowToProduct(row) {
+  const data = typeof row.datos === 'string' ? JSON.parse(row.datos) : row.datos;
+  return { ...data, id: row.id };
+}
