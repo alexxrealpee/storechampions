@@ -29,6 +29,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // En celular la tarjeta no tiene selector de talla: se abre la ficha para elegirla
+    if (soldOut || window.matchMedia('(max-width: 639px)').matches) return onOpenDetail(product);
     onAddToCart(product, selectedSize, selectedColor);
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1200);
@@ -36,11 +38,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const isFlash = variant === 'flash-deal' || Boolean(product.discountPercent);
 
-  const hasPriceRange = !!product.variants && new Set(product.variants.map((v) => v.price)).size > 1;
+  const hasPriceRange =
+    product.priceRange ?? (!!product.variants && new Set(product.variants.map((v) => v.price)).size > 1);
   const soldOut = product.inStock === false;
 
   return (
-    <article className="group bg-surface-card rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col border border-border-subtle/50">
+    <article className="group w-full bg-surface-card rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col border border-border-subtle/50">
       {/* Image Container */}
       <div
         onClick={() => onOpenDetail(product)}
@@ -127,7 +130,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             onClick={() => onOpenDetail(product)}
             className="text-left w-full cursor-pointer"
           >
-            <h4 className="font-display text-xs sm:text-sm font-bold text-on-surface uppercase pt-1 line-clamp-1 hover:text-primary-container transition-colors">
+            <h4 className="font-display text-xs sm:text-sm font-bold text-on-surface uppercase pt-1 line-clamp-2 min-h-[2.6em] leading-[1.3] hover:text-primary-container transition-colors">
               {product.name}
             </h4>
           </button>
@@ -181,7 +184,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Always-visible Interactive Size Picker on Flash Deals (or mobile) */}
           {isFlash && (
-            <div className="mt-2.5">
+            <div className="mt-2.5 hidden sm:block">
               <span className="text-[11px] text-on-surface-variant font-semibold block mb-1">
                 Talla ({product.sizes[0] === 'M' ? 'Ropa' : 'Col / US'}):
               </span>
@@ -226,14 +229,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           ) : (
             <>
               <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              {isFlash ? (
-                <>
-                  <span className="sm:hidden">Agregar</span>
-                  <span className="hidden sm:inline">Añadir al Carrito</span>
-                </>
-              ) : (
-                <span>Comprar ({selectedSize})</span>
-              )}
+              <span className="sm:hidden">{soldOut ? 'Ver detalles' : 'Elegir talla'}</span>
+              <span className="hidden sm:inline">{isFlash ? 'Añadir al Carrito' : `Comprar (${selectedSize})`}</span>
             </>
           )}
         </button>

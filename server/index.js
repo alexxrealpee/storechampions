@@ -11,6 +11,7 @@ import { pool, initDb, rowToProduct } from './db.js';
 import { uploadToImgHost, ImageHostError } from './imagehost.js';
 import { optimizeImage } from './imageopt.js';
 import { cleanProduct, num } from './products.js';
+import { cachedJson, invalidate, sendCached } from './cache.js';
 import { wooRouter } from './woo.js';
 import { adminAuthRouter, authConfigured, cuentaRouter, syncAdminFromEnv, verificarAdmin } from './auth.js';
 
@@ -27,6 +28,24 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // La importación de WooCommerce lleva su propio límite (lotes grandes con descripciones)
+// Caché: cualquier escritura invalida lo que pudo cambiar (antes y después de responder)
+const SIN_CAMBIOS = /^\/api\/(?:subir-imagen|admin\/(?:login|logout)|cuenta\/(?:logout|password))/;
+function invalidar(req) {
+  const u = req.originalUrl;
+  if (SIN_CAMBIOS.test(u)) return; // entrar, salir o subir fotos no cambia datos del panel ni del catálogo
+  const grupos = ['panel'];
+  if (u.startsWith('/api/admin/productos') || u.startsWith('/api/importar')) grupos.push('productos');
+  if (u.startsWith('/api/admin/pedidos') || u.startsWith('/api/cuenta/pedidos')) grupos.push('pedidos');
+  invalidate(...grupos);
+}
+app.use('/api', (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    invalidar(req);
+    res.on('finish', () => invalidar(req));
+  }
+  next();
+});
+
 app.use('/api/importar/woocommerce', wooRouter);
 app.use(express.json({ limit: '2mb' }));
 
@@ -37,6 +56,7 @@ app.use('/api/admin', adminAuthRouter);
 // ---------- Productos ----------
 const activeFlag = (v) => (v === false || v === 0 || v === '0' ? 0 : 1);
 
+// ---------- Catálogo (con caché en memoria: la base de datos solo se lee cuando algo cambió) ----------
 // Para la tienda no hacen falta los datos internos de la migración ni los de cada variación
 function forStore(p) {
   const { source, ...rest } = p;
@@ -47,28 +67,78 @@ function forStore(p) {
   }
   return rest;
 }
+// En la lista van solo los datos de las tarjetas y los filtros; el resto se pide al abrir el producto
+const DETAIL_ONLY = ['description', 'highlights', 'attributes', 'gallery', 'shipping'];
+function forList(p) {
+  const out = forStore(p);
+  for (const k of DETAIL_ONLY) delete out[k];
+  // Las variaciones (lo que más pesa) llegan con la ficha; la tarjeta solo necesita saber si hay rango de precios
+  if (out.variants) {
+    if (new Set(out.variants.map((v) => v.price)).size > 1) out.priceRange = true;
+    delete out.variants;
+  }
+  return out;
+}
 
-// Pública: productos activos para la tienda
-app.get('/api/productos', async (_req, res) => {
+async function activeProducts() {
+  const entry = await cachedJson('productos', 'activos-objeto', async () => {
+    const [rows] = await pool.query('SELECT * FROM productos WHERE activo = 1 ORDER BY orden ASC, creado_en DESC');
+    return rows.map((r) => forStore(rowToProduct(r)));
+  });
+  return (entry.parsed ??= JSON.parse(entry.body));
+}
+
+/** Los mismos 28 productos que muestra la portada: 8 nuevos, 8 en oferta y 12 del catálogo. */
+function homePicks(list) {
+  const ok = list.filter((p) => p.inStock !== false);
+  const nuevos = ok.filter((p) => p.isNewArrival).slice(0, 8);
+  const ofertas = ok.filter((p) => p.isFlashDeal).slice(0, 8);
+  const resto = ok.filter((p) => !p.isNewArrival && !p.isFlashDeal).slice(0, 12);
+  const ids = new Set();
+  return [...nuevos, ...ofertas, ...resto].filter((p) => !ids.has(p.id) && ids.add(p.id));
+}
+
+const PUBLIC_CACHE = 'public, max-age=30, stale-while-revalidate=300';
+
+// Pública: ?vista=inicio → solo lo que necesita la portada; sin vista → catálogo completo (datos de tarjeta)
+app.get('/api/productos', async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      'SELECT * FROM productos WHERE activo = 1 ORDER BY orden ASC, creado_en DESC'
-    );
-    res.set('Cache-Control', 'public, max-age=30');
-    res.json({ productos: rows.map((r) => forStore(rowToProduct(r))) });
+    const inicio = req.query.vista === 'inicio';
+    const entry = await cachedJson('productos', inicio ? 'inicio' : 'lista', async () => {
+      const list = await activeProducts();
+      return inicio
+        ? { productos: homePicks(list).map(forList), total: list.length, parcial: true }
+        : { productos: list.map(forList), total: list.length };
+    });
+    sendCached(req, res, entry, PUBLIC_CACHE);
   } catch (e) {
     console.error('[GET /api/productos]', e.message);
     res.status(500).json({ error: 'No se pudieron cargar los productos' });
   }
 });
 
-// Admin: todos los productos (incluye ocultos)
-app.get('/api/admin/productos', verificarAdmin, async (_req, res) => {
+// Pública: un producto completo (descripción, destacados, atributos, galería, variaciones)
+app.get('/api/productos/:id', async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM productos ORDER BY orden ASC, creado_en DESC');
-    res.json({
-      productos: rows.map((r) => ({ ...rowToProduct(r), activo: !!r.activo, orden: r.orden })),
+    const id = String(req.params.id).slice(0, 80);
+    const p = (await activeProducts()).find((x) => x.id === id);
+    if (!p) return res.status(404).json({ error: 'Producto no encontrado' });
+    const entry = await cachedJson('productos', `detalle:${id}`, () => ({ producto: p }));
+    sendCached(req, res, entry, PUBLIC_CACHE);
+  } catch (e) {
+    console.error('[GET /api/productos/:id]', e.message);
+    res.status(500).json({ error: 'No se pudo cargar el producto' });
+  }
+});
+
+// Admin: todos los productos (incluye ocultos). El navegador revalida con ETag: si no cambió, 304 sin datos
+app.get('/api/admin/productos', verificarAdmin, async (req, res) => {
+  try {
+    const entry = await cachedJson('productos', 'admin', async () => {
+      const [rows] = await pool.query('SELECT * FROM productos ORDER BY orden ASC, creado_en DESC');
+      return { productos: rows.map((r) => ({ ...rowToProduct(r), activo: !!r.activo, orden: r.orden })) };
     });
+    sendCached(req, res, entry, 'private, no-cache');
   } catch (e) {
     console.error('[GET /api/admin/productos]', e.message);
     res.status(500).json({ error: 'No se pudieron cargar los productos' });
@@ -197,7 +267,18 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada
 
 // ---------- Tienda compilada (SPA) ----------
 if (fs.existsSync(DIST)) {
-  app.use(express.static(DIST, { index: false, maxAge: '7d' }));
+  app.use(
+    express.static(DIST, {
+      index: false,
+      maxAge: '7d',
+      // El JS y CSS compilados llevan huella en el nombre (index-AbC123xy.js): se guardan un año sin preguntar
+      setHeaders: (res, file) => {
+        if (/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.(?:js|css)$/.test(file)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    })
+  );
   app.get('*', (_req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.sendFile(path.join(DIST, 'index.html'));

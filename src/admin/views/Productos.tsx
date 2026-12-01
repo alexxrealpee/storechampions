@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PackagePlus, Plus, Upload } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminProduct, adminApi } from '../api';
 import { Chips, EmptyState, PageHeader, SearchBox, Spinner, Switch, btnGhost, btnPrimary, card, useConfirm, useToast } from '../ui';
 
-type Filtro = 'todos' | 'visibles' | 'ocultos';
+type Filtro = 'todos' | 'visibles' | 'ocultos' | 'agotados';
+const TANDA = 24;
 
 export function Productos({
   products,
@@ -32,9 +33,25 @@ export function Productos({
       const activo = p.activo !== false;
       if (filtro === 'visibles' && !activo) return false;
       if (filtro === 'ocultos' && activo) return false;
-      return !t || [p.name, p.brand, p.sku].some((v) => v?.toLowerCase().includes(t));
+      if (filtro === 'agotados' && p.inStock !== false) return false;
+      return !t || [p.name, p.brand, p.sku, p.id].some((v) => v?.toLowerCase().includes(t));
     });
   }, [products, q, filtro]);
+
+  // Se dibujan por tandas de 24 (con 1.800+ productos el celular se pondría lento)
+  const [mostrar, setMostrar] = useState(TANDA);
+  const finRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setMostrar(TANDA), [q, filtro]);
+  const quedan = lista.length - mostrar;
+  useEffect(() => {
+    const el = finRef.current;
+    if (!el || quedan <= 0 || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setMostrar((m) => m + TANDA), {
+      rootMargin: '600px 0px',
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [quedan, mostrar]);
 
   const toggle = async (p: AdminProduct) => {
     const activo = !(p.activo !== false);
@@ -42,7 +59,6 @@ export function Productos({
     try {
       await adminApi.update(p.id, { ...p, activo });
       toast(activo ? `"${p.name}" ya se ve en la tienda` : `"${p.name}" quedó oculto`);
-      reload();
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -60,7 +76,6 @@ export function Productos({
     try {
       const r = await adminApi.importar(STATIC_PRODUCTS);
       toast(`Importados ${r.creados}. Ya existían ${r.omitidos}.`);
-      reload();
     } catch (e) {
       toast((e as Error).message, 'error');
     }
@@ -69,6 +84,7 @@ export function Productos({
   if (loading && !products.length) return <Spinner />;
 
   const visibles = products.filter((p) => p.activo !== false).length;
+  const agotados = products.filter((p) => p.inStock === false).length;
 
   return (
     <div>
@@ -109,6 +125,7 @@ export function Productos({
                 { key: 'todos', label: 'Todos', count: products.length },
                 { key: 'visibles', label: 'Visibles', count: visibles },
                 { key: 'ocultos', label: 'Ocultos', count: products.length - visibles },
+                { key: 'agotados', label: 'Agotados', count: agotados },
               ]}
             />
           </div>
@@ -116,40 +133,68 @@ export function Productos({
           {lista.length === 0 ? (
             <p className={`${card} p-8 text-center text-sm text-secondary`}>Ningún producto coincide con la búsqueda.</p>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {lista.map((p) => {
-                const activo = p.activo !== false;
-                return (
-                  <li key={p.id} className={`${card} group flex flex-col overflow-hidden transition hover:border-on-surface/30`}>
-                    <button type="button" onClick={() => onEdit(p)} className="relative block text-left cursor-pointer" aria-label={`Editar ${p.name}`}>
-                      <div className="aspect-square bg-surface-container">
-                        <img
-                          src={p.image}
-                          alt=""
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className={`h-full w-full object-cover transition ${activo ? '' : 'opacity-40 grayscale'}`}
-                        />
+            <>
+              {/* Celular: lista compacta (se ven más productos por pantalla). Desde tablet: tarjetas */}
+              <ul className="flex flex-col gap-2 sm:grid sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
+                {lista.slice(0, mostrar).map((p) => {
+                  const activo = p.activo !== false;
+                  const agotado = p.inStock === false;
+                  return (
+                    <li
+                      key={p.id}
+                      className={`${card} group flex items-center gap-3 overflow-hidden p-2 pr-3 transition hover:border-on-surface/30 sm:flex-col sm:items-stretch sm:gap-0 sm:p-0`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onEdit(p)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer sm:block sm:flex-none"
+                        aria-label={`Editar ${p.name}`}
+                      >
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-surface-container sm:aspect-square sm:h-auto sm:w-full sm:rounded-none">
+                          <img
+                            src={p.image}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className={`h-full w-full object-cover transition ${activo ? '' : 'opacity-40 grayscale'}`}
+                          />
+                          {!activo && (
+                            <span className="absolute left-2 top-2 hidden rounded-full bg-on-surface px-2 py-0.5 text-[11px] font-bold text-white sm:block">Oculto</span>
+                          )}
+                          {p.discountPercent ? (
+                            <span className="absolute right-2 top-2 hidden rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-bold text-white sm:block">-{p.discountPercent}%</span>
+                          ) : null}
+                        </div>
+                        <div className="min-w-0 flex-1 sm:p-3 sm:pb-1">
+                          <p className="truncate text-[12px] text-secondary sm:text-[13px]">
+                            {p.brand}
+                            {!activo && <span className="font-semibold text-on-surface sm:hidden"> · Oculto</span>}
+                            {agotado && <span className="font-semibold text-primary"> · Agotado</span>}
+                          </p>
+                          <p className="line-clamp-2 text-[13px] font-semibold leading-tight sm:min-h-[2.5em] sm:text-sm">{p.name}</p>
+                          <p className="mt-0.5 font-display text-[13px] font-extrabold tabular-nums sm:hidden">
+                            {formatCOP(p.price).replace(' COP', '')}
+                            {p.discountPercent ? <span className="ml-1.5 text-primary-container">-{p.discountPercent}%</span> : null}
+                          </p>
+                        </div>
+                      </button>
+                      <div className="flex shrink-0 items-center justify-between gap-2 sm:mt-auto sm:p-3 sm:pt-1">
+                        <span className="hidden font-display font-extrabold tabular-nums sm:inline">{formatCOP(p.price).replace(' COP', '')}</span>
+                        <Switch checked={activo} disabled={busy === p.id} onChange={() => toggle(p)} label={activo ? 'Ocultar de la tienda' : 'Mostrar en la tienda'} />
                       </div>
-                      {!activo && (
-                        <span className="absolute left-2 top-2 rounded-full bg-on-surface px-2 py-0.5 text-[11px] font-bold text-white">Oculto</span>
-                      )}
-                      {p.discountPercent ? (
-                        <span className="absolute right-2 top-2 rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-bold text-white">-{p.discountPercent}%</span>
-                      ) : null}
-                      <div className="p-3 pb-1">
-                        <p className="truncate text-[13px] text-secondary">{p.brand}</p>
-                        <p className="line-clamp-2 min-h-[2.5em] text-sm font-semibold leading-tight">{p.name}</p>
-                      </div>
-                    </button>
-                    <div className="mt-auto flex items-center justify-between gap-2 p-3 pt-1">
-                      <span className="font-display font-extrabold tabular-nums">{formatCOP(p.price).replace(' COP', '')}</span>
-                      <Switch checked={activo} disabled={busy === p.id} onChange={() => toggle(p)} label={activo ? 'Ocultar de la tienda' : 'Mostrar en la tienda'} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+              {quedan > 0 && (
+                <div ref={finRef} className="flex justify-center py-6">
+                  <button type="button" onClick={() => setMostrar((m) => m + TANDA)} className={btnGhost}>
+                    Ver más ({quedan.toLocaleString('es-CO')} restantes)
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

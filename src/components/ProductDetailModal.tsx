@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Heart,
@@ -12,6 +12,7 @@ import {
 import { Product } from '../types/store';
 import { buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
+import { hasDetail, loadProductDetail, peekDetail } from '../data/catalogStore';
 
 interface ProductDetailModalProps {
   product: Product;
@@ -23,18 +24,34 @@ interface ProductDetailModalProps {
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
-  product,
+  product: base,
   isWishlisted,
   onToggleWishlist,
   onAddToCart,
   onOpenSizeGuide,
   onClose,
 }) => {
+  // La lista trae solo datos de tarjeta; la ficha completa (variaciones, descripción, galería) se pide al abrir
+  const [product, setProduct] = useState<Product>(() => peekDetail(base.id) ?? base);
+  const ready = hasDetail(product);
+  useEffect(() => {
+    let alive = true;
+    if (!hasDetail(product)) loadProductDetail(base).then((full) => alive && setProduct(full));
+    return () => {
+      alive = false;
+    };
+  }, [base.id]);
   const [selectedSize, setSelectedSize] = useState(
     isSizeAvailable(product, product.defaultSize)
       ? product.defaultSize
       : product.sizes.find((sz) => isSizeAvailable(product, sz)) ?? product.defaultSize
   );
+  useEffect(() => {
+    if (ready && !isSizeAvailable(product, selectedSize)) {
+      const first = product.sizes.find((sz) => isSizeAvailable(product, sz));
+      if (first) setSelectedSize(first);
+    }
+  }, [ready]);
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name);
   const [activeImg, setActiveImg] = useState(product.image);
   const variant = variantFor(product, selectedSize, selectedColor);
@@ -53,12 +70,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   ];
 
   const handleBuyNow = () => {
-    if (soldOut) return;
+    if (soldOut || !ready) return;
     onAddToCart(product, selectedSize, selectedColor);
     onClose();
   };
 
-  const whatsappText = `Hola Store Champions! Quiero pedir: ${product.name} (SKU: ${product.sku}), Talla ${selectedSize}${
+  const whatsappText = `Hola Store Champions! Quiero pedir: ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}, Talla ${selectedSize}${
     selectedColor ? `, Color ${selectedColor}` : ''
   } por ${formatCOP(unitPrice)}.`;
 
@@ -79,8 +96,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <span>{product.brand}</span>
             <span aria-hidden="true">·</span>
             <span>{product.qualityTier}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono">{product.sku}</span>
+            {product.sku && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono">{product.sku}</span>
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -155,12 +176,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 )}
               </div>
 
-              <p className="text-sm text-on-surface-variant leading-relaxed">
-                {product.description}
-              </p>
+              {ready ? (
+                <p className="text-sm text-on-surface-variant leading-relaxed">{product.description}</p>
+              ) : (
+                <div className="flex flex-col gap-2 py-1" aria-label="Cargando detalles">
+                  <span className="h-3 rounded bg-surface-container animate-pulse w-full" />
+                  <span className="h-3 rounded bg-surface-container animate-pulse w-11/12" />
+                  <span className="h-3 rounded bg-surface-container animate-pulse w-3/5" />
+                </div>
+              )}
 
               <ul className="flex flex-col gap-1.5 text-xs text-on-surface">
-                {product.highlights.map((item) => (
+                {(product.highlights ?? []).map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-badge-shipping shrink-0 mt-0.5" />
                     <span>{item}</span>
@@ -273,11 +300,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  disabled={soldOut}
+                  disabled={soldOut || !ready}
                   className="flex-1 bg-primary-container text-on-primary py-3 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  <span>{soldOut ? `Talla ${selectedSize} agotada` : `Añadir al Carrito · ${selectedSize}`}</span>
+                  <span>
+                    {!ready
+                      ? 'Cargando tallas…'
+                      : soldOut
+                        ? `Talla ${selectedSize} agotada`
+                        : `Añadir al Carrito · ${selectedSize}`}
+                  </span>
                 </button>
                 <button
                   type="button"

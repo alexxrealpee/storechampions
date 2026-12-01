@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import express from 'express';
 import { pool } from './db.js';
+import { cachedJson, sendCached } from './cache.js';
 import { LEGACY_PREFIX, verifyWordPressHash } from './wphash.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -449,25 +450,28 @@ adminAuthRouter.delete('/equipo/:id', verificarAdmin, soloDueno, async (req, res
   }
 });
 
-adminAuthRouter.get('/clientes', verificarAdmin, async (_req, res, next) => {
+adminAuthRouter.get('/clientes', verificarAdmin, async (req, res, next) => {
   try {
-    const [rows] = await pool.query(`
-      SELECT u.id, u.email, u.rol, u.nombre, u.telefono, u.ciudad, u.direccion, u.creado_en,
-             LEFT(u.password_hash, 3) AS pw,
-             COUNT(p.id) AS pedidos, COALESCE(SUM(p.total), 0) AS total_comprado
-      FROM usuarios u LEFT JOIN pedidos p ON p.usuario_id = u.id
-      GROUP BY u.id ORDER BY u.creado_en DESC LIMIT 1000
-    `);
-    res.json({
-      clientes: rows.map((r) => ({
-        ...publicUser(r),
-        creado_en: r.creado_en,
-        // 'wp:' = migrado de WordPress y aún no entra; '!si' = migrado sin contraseña
-        cuenta: r.pw === 'wp:' ? 'migrado' : String(r.pw).startsWith('!') ? 'sin_clave' : 'activa',
-        pedidos: Number(r.pedidos),
-        total_comprado: Number(r.total_comprado),
-      })),
+    const entry = await cachedJson('panel', 'clientes', async () => {
+      const [rows] = await pool.query(`
+        SELECT u.id, u.email, u.rol, u.nombre, u.telefono, u.ciudad, u.direccion, u.creado_en,
+               LEFT(u.password_hash, 3) AS pw,
+               COUNT(p.id) AS pedidos, COALESCE(SUM(p.total), 0) AS total_comprado
+        FROM usuarios u LEFT JOIN pedidos p ON p.usuario_id = u.id
+        GROUP BY u.id ORDER BY u.creado_en DESC LIMIT 1000
+      `);
+      return {
+        clientes: rows.map((r) => ({
+          ...publicUser(r),
+          creado_en: r.creado_en,
+          // 'wp:' = migrado de WordPress y aún no entra; '!si' = migrado sin contraseña
+          cuenta: r.pw === 'wp:' ? 'migrado' : String(r.pw).startsWith('!') ? 'sin_clave' : 'activa',
+          pedidos: Number(r.pedidos),
+          total_comprado: Number(r.total_comprado),
+        })),
+      };
     });
+    sendCached(req, res, entry, 'private, no-cache');
   } catch (e) {
     next(e);
   }
@@ -481,14 +485,18 @@ const pedidoRow = (r) => ({
   cliente: { id: r.usuario_id, nombre: r.nombre, email: r.email, telefono: r.telefono },
 });
 
-adminAuthRouter.get('/pedidos', verificarAdmin, async (_req, res, next) => {
+adminAuthRouter.get('/pedidos', verificarAdmin, async (req, res, next) => {
   try {
-    const [rows] = await pool.query(`
-      SELECT p.id, p.usuario_id, p.datos, p.creado_en, u.nombre, u.email, u.telefono
-      FROM pedidos p JOIN usuarios u ON u.id = p.usuario_id
-      ORDER BY p.creado_en DESC LIMIT 500
-    `);
-    res.json({ pedidos: rows.map(pedidoRow) });
+    // Se lee la base de datos solo cuando entra un pedido o cambia un estado; si nada cambió, responde 304
+    const entry = await cachedJson('pedidos', 'admin', async () => {
+      const [rows] = await pool.query(`
+        SELECT p.id, p.usuario_id, p.datos, p.creado_en, u.nombre, u.email, u.telefono
+        FROM pedidos p JOIN usuarios u ON u.id = p.usuario_id
+        ORDER BY p.creado_en DESC LIMIT 500
+      `);
+      return { pedidos: rows.map(pedidoRow) };
+    });
+    sendCached(req, res, entry, 'private, no-cache');
   } catch (e) {
     next(e);
   }
@@ -511,24 +519,28 @@ adminAuthRouter.put('/pedidos/:id/estado', verificarAdmin, async (req, res, next
 });
 
 // Resumen para la pantalla de inicio del panel
-adminAuthRouter.get('/resumen', verificarAdmin, async (_req, res, next) => {
+adminAuthRouter.get('/resumen', verificarAdmin, async (req, res, next) => {
   try {
-    const [[prod]] = await pool.query(
-      'SELECT COUNT(*) AS total, COALESCE(SUM(activo), 0) AS activos FROM productos'
-    );
-    const [[cli]] = await pool.query("SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'cliente'");
-    const [[ped]] = await pool.query(
-      'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos'
-    );
-    const [[mes]] = await pool.query(
-      'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos WHERE creado_en >= DATE_SUB(NOW(), INTERVAL 30 DAY)'
-    );
-    res.json({
-      productos: { total: Number(prod.total), activos: Number(prod.activos) },
-      clientes: Number(cli.total),
-      pedidos: { total: Number(ped.total), ventas: Number(ped.ventas) },
-      ultimos30: { pedidos: Number(mes.total), ventas: Number(mes.ventas) },
-    });
+    // Totales del panel: se recalculan cuando algo cambia o cada 10 minutos (por los "últimos 30 días")
+    const entry = await cachedJson('panel', 'resumen', async () => {
+      const [[prod]] = await pool.query(
+        'SELECT COUNT(*) AS total, COALESCE(SUM(activo), 0) AS activos FROM productos'
+      );
+      const [[cli]] = await pool.query("SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'cliente'");
+      const [[ped]] = await pool.query(
+        'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos'
+      );
+      const [[mes]] = await pool.query(
+        'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos WHERE creado_en >= DATE_SUB(NOW(), INTERVAL 30 DAY)'
+      );
+      return {
+        productos: { total: Number(prod.total), activos: Number(prod.activos) },
+        clientes: Number(cli.total),
+        pedidos: { total: Number(ped.total), ventas: Number(ped.ventas) },
+        ultimos30: { pedidos: Number(mes.total), ventas: Number(mes.ventas) },
+      };
+    }, 10 * 60 * 1000);
+    sendCached(req, res, entry, 'private, no-cache');
   } catch (e) {
     next(e);
   }

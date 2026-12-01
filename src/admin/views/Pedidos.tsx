@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, MessageCircle, PackageOpen } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
-import { AdminPedido, adminApi } from '../api';
+import { AdminPedido, adminApi, useDatos } from '../api';
 import { Chips, EmptyState, PageHeader, SearchBox, Spinner, btnGhost, card, fechaCorta, useToast, waLink } from '../ui';
 
 type Filtro = 'todos' | '0' | '1' | '2' | '3';
@@ -127,14 +127,14 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
 }
 
 export function Pedidos() {
-  const [pedidos, setPedidos] = useState<AdminPedido[] | null>(null);
+  const { data: pedidos, error } = useDatos('pedidos');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [q, setQ] = useState('');
   const toast = useToast();
 
   useEffect(() => {
-    adminApi.pedidos().then((r) => setPedidos(r.pedidos)).catch((e) => toast(e.message, 'error'));
-  }, []);
+    if (error) toast(error, 'error');
+  }, [error, toast]);
 
   const lista = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -148,7 +148,6 @@ export function Pedidos() {
   const onEstado = async (p: AdminPedido, step: number) => {
     try {
       await adminApi.setEstado(p.pedidoId, step);
-      setPedidos((list) => list?.map((x) => (x.pedidoId === p.pedidoId ? { ...x, statusStep: step } : x)) ?? null);
       toast(`Pedido ${p.id}: ${ORDER_STEPS[step]}`);
     } catch (e) {
       toast((e as Error).message, 'error');

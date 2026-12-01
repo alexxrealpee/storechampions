@@ -80,9 +80,12 @@ export interface Product {
   styleTags?: string[];
   colorway?: string[];
   availabilityTag?: 'ESENCIAL' | 'ÚLTIMOS PARES' | 'GAMA ALTA 1.1';
-  description: string;
-  highlights: string[];
+  /** Falta en la lista liviana: llega con la ficha completa (/api/productos/:id) */
+  description?: string;
+  highlights?: string[];
   variants?: ProductVariant[];
+  /** Solo en la lista liviana: las variaciones tienen precios distintos ("Desde") */
+  priceRange?: boolean;
   attributes?: ProductAttribute[];
   stock?: number | null;
   inStock?: boolean;

@@ -8,7 +8,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { PRODUCTS } from '../data/catalog';
+import { useCatalog } from '../data/catalogStore';
 import { BrandKey, CategorySegment, Product } from '../types/store';
 import { formatCOPShort } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
@@ -70,6 +70,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
   const [onlyDiscounted, setOnlyDiscounted] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const { products: PRODUCTS, full: catalogReady, total: catalogTotal } = useCatalog();
 
   const brandCounts = useMemo(() => {
     const map = new Map<BrandKey, { label: string; count: number }>();
@@ -82,7 +83,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       }
     }
     return Array.from(map.entries());
-  }, []);
+  }, [PRODUCTS]);
 
   const categoryCounts = useMemo(
     () => ({
@@ -90,7 +91,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       dama: PRODUCTS.filter((p) => p.categories.includes('dama')).length,
       unisex: PRODUCTS.filter((p) => p.categories.includes('unisex')).length,
     }),
-    []
+    [PRODUCTS]
   );
 
   const filteredProducts = useMemo(() => {
@@ -110,7 +111,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
         p.name.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q);
+        (p.sku ?? '').toLowerCase().includes(q);
 
       return (
         matchCat &&
@@ -132,6 +133,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       return [...list].sort((a, b) => (b.discountPercent || 0) - (a.discountPercent || 0));
     return list;
   }, [
+    PRODUCTS,
     activeCategory,
     selectedBrand,
     maxPrice,
@@ -521,9 +523,17 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
                 )}
               </button>
 
-              <span className="text-xs font-bold text-[#111111] tabular-nums">
-                {filteredProducts.length}{' '}
-                {filteredProducts.length === 1 ? 'modelo' : 'modelos'} en galería
+              <span className="text-xs font-bold text-[#111111] tabular-nums" aria-live="polite">
+                {catalogReady ? (
+                  <>
+                    {filteredProducts.length} {filteredProducts.length === 1 ? 'modelo' : 'modelos'} en galería
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-secondary">
+                    <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                    Cargando {catalogTotal.toLocaleString('es-CO')} modelos…
+                  </span>
+                )}
               </span>
             </div>
 
@@ -554,7 +564,19 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
           </div>
 
           {/* Gallery Cards Grid */}
-          {filteredProducts.length === 0 ? (
+          {!catalogReady && filteredProducts.length === 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5" aria-hidden="true">
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className="bg-surface-card border border-border-subtle rounded-2xl overflow-hidden">
+                  <div className="aspect-square bg-surface-container animate-pulse" />
+                  <div className="p-3 flex flex-col gap-2">
+                    <span className="h-3 w-4/5 rounded bg-surface-container animate-pulse" />
+                    <span className="h-3 w-2/5 rounded bg-surface-container animate-pulse" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="bg-surface-card border border-border-subtle rounded-2xl p-10 text-center flex flex-col items-center gap-2">
               <p className="font-display font-bold text-base text-[#111111]">
                 No encontramos zapatillas con esos filtros

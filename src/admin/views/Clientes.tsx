@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, Users } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
-import { Cliente, adminApi } from '../api';
+import { Cliente, useDatos } from '../api';
 import { EmptyState, PageHeader, SearchBox, Spinner, card, useToast, waLink } from '../ui';
 
 const desde = (v: string) =>
@@ -24,16 +24,14 @@ function Avatar({ c }: { c: Cliente }) {
 }
 
 export function Clientes() {
-  const [clientes, setClientes] = useState<Cliente[] | null>(null);
+  const { data: todos, error } = useDatos('clientes');
+  const clientes = useMemo(() => todos?.filter((c) => c.rol === 'cliente') ?? null, [todos]);
   const [q, setQ] = useState('');
   const toast = useToast();
 
   useEffect(() => {
-    adminApi
-      .clientes()
-      .then((r) => setClientes(r.clientes.filter((c) => c.rol === 'cliente')))
-      .catch((e) => toast(e.message, 'error'));
-  }, []);
+    if (error) toast(error, 'error');
+  }, [error, toast]);
 
   const lista = useMemo(() => {
     const t = q.trim().toLowerCase();

@@ -18,6 +18,8 @@
     <link rel="icon" type="image/png" href="/assets/aistudio/image_bf9b43c4.png" />
     <link rel="shortcut icon" type="image/png" href="/assets/aistudio/image_bf9b43c4.png" />
     <link rel="apple-touch-icon" href="/assets/aistudio/image_bf9b43c4.png" />
+    <!-- Los productos de la portada se piden en paralelo con el JS (la app reutiliza esta respuesta) -->
+    <link rel="preload" href="/api/productos?vista=inicio" as="fetch" crossorigin="anonymous" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

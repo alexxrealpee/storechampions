@@ -1,5 +1,5 @@
 import { priceFor } from './utils/format';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,9 +20,9 @@ import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { TrustAndFooter } from './components/TrustAndFooter';
 import { UtilityModals } from './components/UtilityModals';
+import { ensureFullCatalog, hasDetail, loadProductDetail, prefetchFullCatalogWhenIdle, useCatalog } from './data/catalogStore';
 import {
   INITIAL_ORDERS,
-  PRODUCTS,
   PROMO_FLASH_BG,
   PROMO_WHOLESALE_BG,
 } from './data/catalog';
@@ -150,7 +150,15 @@ export default function App() {
     );
   };
 
-  const handleAddToCart = (product: Product, size: string, color?: string) => {
+  const handleAddToCart = (summary: Product, size: string, color?: string) => {
+    setActiveModal(null);
+    setIsCartOpen(true);
+    // Desde la tarjeta llega la versión liviana: se trae la ficha (precio por talla) antes de agregarla
+    if (hasDetail(summary)) addToCart(summary, size, color);
+    else loadProductDetail(summary).then((full) => addToCart(full, size, color));
+  };
+
+  const addToCart = (product: Product, size: string, color?: string) => {
     setCart((prev) => {
       const idx = prev.findIndex(
         (item) =>
@@ -163,8 +171,6 @@ export default function App() {
       }
       return [...prev, { product, size, color, quantity: 1 }];
     });
-    setActiveModal(null);
-    setIsCartOpen(true);
   };
 
   const handleUpdateQty = (
@@ -201,12 +207,21 @@ export default function App() {
   );
 
   // La portada muestra solo un adelanto de cada sección; el catálogo completo va en su página
-  const newArrivals = useMemo(() => PRODUCTS.filter((p) => p.isNewArrival && p.inStock !== false).slice(0, 8), []);
-  const flashDeals = useMemo(() => PRODUCTS.filter((p) => p.isFlashDeal && p.inStock !== false).slice(0, 8), []);
-  const homeCatalog = useMemo(
-    () => PRODUCTS.filter((p) => !p.isNewArrival && !p.isFlashDeal && p.inStock !== false).slice(0, 12),
-    []
-  );
+  const catalog = useCatalog();
+  const homeSource = catalog.products;
+  // Se calcula una sola vez con lo que llegó primero, para que la portada no salte cuando llega el catálogo completo
+  const [homeLists] = useState(() => ({
+    newArrivals: homeSource.filter((p) => p.isNewArrival && p.inStock !== false).slice(0, 8),
+    flashDeals: homeSource.filter((p) => p.isFlashDeal && p.inStock !== false).slice(0, 8),
+    homeCatalog: homeSource.filter((p) => !p.isNewArrival && !p.isFlashDeal && p.inStock !== false).slice(0, 12),
+  }));
+  const { newArrivals, flashDeals, homeCatalog } = homeLists;
+
+  // Catálogo completo: al entrar al catálogo o abrir favoritos; si no, en un momento libre con buena conexión
+  useEffect(() => {
+    if (currentPage === 'catalog' || activeModal?.type === 'wishlist') void ensureFullCatalog();
+  }, [currentPage, activeModal]);
+  useEffect(() => prefetchFullCatalogWhenIdle(), []);
 
   const resetAllFilters = () => {
     setActiveCategory('todos');
@@ -352,12 +367,13 @@ export default function App() {
             <section className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full flex flex-col gap-5">
               <div className="flex items-end justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-1.5 text-primary-container text-xs uppercase tracking-widest font-bold">
+                  <div className="hidden sm:flex items-center gap-1.5 text-primary-container text-xs uppercase tracking-widest font-bold">
                     <Zap className="w-3.5 h-3.5" />
                     <span>Nuevos Lanzamientos en Catálogo</span>
                   </div>
                   <h3 className="font-display text-lg sm:text-2xl text-on-surface uppercase tracking-tight font-extrabold pt-0.5">
-                    Modelos Nuevos: Golden Goose 1.1 &amp; Sneakers
+                    <span className="sm:hidden">Novedades</span>
+                    <span className="hidden sm:inline">Modelos Nuevos: Golden Goose 1.1 &amp; Sneakers</span>
                   </h3>
                 </div>
                 <button
@@ -370,8 +386,10 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+              {/* En celular se desliza de lado (deja ver la siguiente tarjeta); desde tablet, cuadrícula */}
+              <div className="flex md:grid md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory scroll-px-4 scrollbar-none -mx-4 px-4 md:mx-0 md:px-0 pb-1">
                 {newArrivals.map((product) => (
+                  <div key={product.id} className="shrink-0 w-[46%] sm:w-[38%] md:w-auto snap-start flex">
                   <ProductCard
                     key={product.id}
                     product={product}
@@ -381,6 +399,7 @@ export default function App() {
                     onAddToCart={handleAddToCart}
                     onOpenDetail={(p) => setActiveModal({ type: 'product', product: p })}
                   />
+                  </div>
                 ))}
               </div>
             </section>
@@ -481,12 +500,13 @@ export default function App() {
             <section className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full flex flex-col gap-5">
               <div className="flex items-end justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-1.5 text-badge-discount text-xs uppercase tracking-widest font-bold">
+                  <div className="hidden sm:flex items-center gap-1.5 text-badge-discount text-xs uppercase tracking-widest font-bold">
                     <Flame className="w-4 h-4" />
                     <span>Descuentos Inmediatos</span>
                   </div>
                   <h3 className="font-display text-lg sm:text-2xl text-on-surface uppercase tracking-tight font-extrabold pt-0.5">
-                    Ofertas Activas con Descuento
+                    <span className="sm:hidden">Ofertas activas</span>
+                    <span className="hidden sm:inline">Ofertas Activas con Descuento</span>
                   </h3>
                 </div>
                 <button
@@ -494,13 +514,16 @@ export default function App() {
                   onClick={() => handleSelectCategory('ofertas', true)}
                   className="flex items-center gap-1 text-xs sm:text-sm font-bold text-primary-container hover:text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Ver Todas las Ofertas</span>
+                  <span className="sm:hidden">Ver todas</span>
+                  <span className="hidden sm:inline">Ver Todas las Ofertas</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+              {/* En celular se desliza de lado (deja ver la siguiente tarjeta); desde tablet, cuadrícula */}
+              <div className="flex md:grid md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory scroll-px-4 scrollbar-none -mx-4 px-4 md:mx-0 md:px-0 pb-1">
                 {flashDeals.map((product) => (
+                  <div key={product.id} className="shrink-0 w-[46%] sm:w-[38%] md:w-auto snap-start flex">
                   <ProductCard
                     key={product.id}
                     product={product}
@@ -510,6 +533,7 @@ export default function App() {
                     onAddToCart={handleAddToCart}
                     onOpenDetail={(p) => setActiveModal({ type: 'product', product: p })}
                   />
+                  </div>
                 ))}
               </div>
 
@@ -529,7 +553,7 @@ export default function App() {
             <section className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full flex flex-col gap-5">
               <div className="flex items-end justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-1.5 text-on-surface-variant text-xs uppercase tracking-widest font-bold">
+                  <div className="hidden sm:flex items-center gap-1.5 text-on-surface-variant text-xs uppercase tracking-widest font-bold">
                     <span>Nike · Jordan · New Balance · On Cloud</span>
                   </div>
                   <h3 className="font-display text-lg sm:text-2xl text-on-surface uppercase tracking-tight font-extrabold pt-0.5">
@@ -560,14 +584,14 @@ export default function App() {
                 ))}
               </div>
 
-              {PRODUCTS.length > homeCatalog.length && (
+              {catalog.total > homeCatalog.length && (
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
                     onClick={() => navigateToPage('catalog')}
                     className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#111111] text-white text-sm font-bold hover:opacity-90 transition-opacity cursor-pointer"
                   >
-                    Ver los {PRODUCTS.length.toLocaleString('es-CO')} productos del catálogo
+                    Ver los {catalog.total.toLocaleString('es-CO')} productos del catálogo
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>

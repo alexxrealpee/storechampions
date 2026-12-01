@@ -3,28 +3,26 @@ import { CheckCircle2, MessageCircle, PackageOpen, Upload } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
-import { AdminPedido, Resumen, adminApi } from '../api';
+import { AdminPedido, adminApi, useDatos } from '../api';
 import { EmptyState, Spinner, btnDark, btnGhost, btnPrimary, card, fechaCorta, useConfirm, useToast, waLink } from '../ui';
 
 export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | 'productos') => void }) {
-  const [resumen, setResumen] = useState<Resumen | null>(null);
-  const [pedidos, setPedidos] = useState<AdminPedido[] | null>(null);
+  const { data: resumen, error: errResumen } = useDatos('resumen');
+  const { data: pedidos, error: errPedidos } = useDatos('pedidos');
   const [busyId, setBusyId] = useState<number | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
 
-  const load = () => {
-    adminApi.resumen().then(setResumen).catch((e) => toast(e.message, 'error'));
-    adminApi.pedidos().then((r) => setPedidos(r.pedidos)).catch((e) => toast(e.message, 'error'));
-  };
-  useEffect(load, []);
+  useEffect(() => {
+    const err = errResumen || errPedidos;
+    if (err) toast(err, 'error');
+  }, [errResumen, errPedidos, toast]);
 
   const avanzar = async (p: AdminPedido) => {
     const next = (p.statusStep ?? 0) + 1;
     setBusyId(p.pedidoId);
     try {
       await adminApi.setEstado(p.pedidoId, next);
-      setPedidos((list) => list?.map((x) => (x.pedidoId === p.pedidoId ? { ...x, statusStep: next } : x)) ?? null);
       toast(`Pedido ${p.id}: ${ORDER_STEPS[next]}`);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -43,7 +41,6 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
     try {
       const r = await adminApi.importar(STATIC_PRODUCTS);
       toast(`Importados ${r.creados} productos`);
-      load();
     } catch (e) {
       toast((e as Error).message, 'error');
     }

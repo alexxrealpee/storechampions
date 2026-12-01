@@ -16,12 +16,12 @@ import {
 } from 'lucide-react';
 import {
   BRAND_CARDS,
-  PRODUCTS,
   SIZE_GUIDE_APPAREL,
   SIZE_GUIDE_SHOES,
   INITIAL_ORDERS,
 } from '../data/catalog';
 import { AccountPanel } from '../account/AccountPanel';
+import { useCatalog } from '../data/catalogStore';
 import { ActiveModal, BrandKey, OrderRecord, Product } from '../types/store';
 import { buildWhatsAppUrl, formatCOP } from '../utils/format';
 import { BrandMarkSvg } from './BrandMarkSvg';
@@ -64,6 +64,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   const [wholesalePairs, setWholesalePairs] = useState(12);
   const [notifyEmail, setNotifyEmail] = useState('');
   const [notifySaved, setNotifySaved] = useState(false);
+  const { products: PRODUCTS } = useCatalog();
 
   if (!modal || modal.type === 'product') return null;
 

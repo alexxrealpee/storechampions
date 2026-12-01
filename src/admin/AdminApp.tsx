@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Home, Loader2, LogOut, Package, ShieldCheck, ShoppingBag, Store, Users } from 'lucide-react';
-import { AdminProduct, adminApi } from './api';
+import { adminApi, useDatos } from './api';
 import { HERO_DESKTOP_IMAGE } from '../data/catalog';
 import { Draft, emptyDraft, toDraft } from './productDraft';
 import { ConfirmProvider, ToastProvider, btnPrimary, input, label, useToast } from './ui';
@@ -150,11 +150,15 @@ function Login({ onLogin }: { onLogin: (email: string) => void }) {
 // ---------- Estructura del panel ----------
 function Shell({ email, dueno, onLogout }: { email: string; dueno: boolean; onLogout: () => void }) {
   const [view, setViewState] = useState<View>(viewFromHash);
-  const [products, setProducts] = useState<AdminProduct[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
   const [editing, setEditing] = useState<Draft | null>(null);
-  const [pendientes, setPendientes] = useState(0);
+  // Los datos se guardan entre pestañas: cambiar de sección no vuelve a pedirlos
+  const productos = useDatos('productos');
+  const pedidos = useDatos('pedidos');
+  const pendientes = (pedidos.data ?? []).filter((p) => (p.statusStep ?? 0) < 3).length;
   const toast = useToast();
+  useEffect(() => {
+    if (productos.error) toast(productos.error, 'error');
+  }, [productos.error, toast]);
 
   const setView = (v: View) => {
     setViewState(v);
@@ -162,32 +166,12 @@ function Shell({ email, dueno, onLogout }: { email: string; dueno: boolean; onLo
     window.scrollTo({ top: 0 });
   };
 
-  const reloadProducts = useCallback(() => {
-    setLoadingProducts(true);
-    adminApi
-      .list()
-      .then((r) => setProducts(r.productos))
-      .catch((e) => toast(e.message, 'error'))
-      .finally(() => setLoadingProducts(false));
-  }, [toast]);
-
-  useEffect(() => {
-    reloadProducts();
-    adminApi
-      .pedidos()
-      .then((r) => setPendientes(r.pedidos.filter((p) => (p.statusStep ?? 0) < 3).length))
-      .catch(() => {});
-  }, [reloadProducts, view]);
-
   if (editing) {
     return (
       <ProductEditor
         draft={editing}
         onClose={() => setEditing(null)}
-        onSaved={() => {
-          setEditing(null);
-          reloadProducts();
-        }}
+        onSaved={() => setEditing(null)}
       />
     );
   }
@@ -252,9 +236,9 @@ function Shell({ email, dueno, onLogout }: { email: string; dueno: boolean; onLo
           {view === 'pedidos' && <Pedidos />}
           {view === 'productos' && (
             <Productos
-              products={products}
-              loading={loadingProducts}
-              reload={reloadProducts}
+              products={productos.data ?? []}
+              loading={!productos.data && productos.loading}
+              reload={productos.reload}
               onEdit={(p) => setEditing(toDraft(p))}
               onNew={() => setEditing(emptyDraft())}
             />

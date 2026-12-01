@@ -1,26 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, ShieldCheck, UserPlus } from 'lucide-react';
-import { Admin, adminApi } from '../api';
+import { Admin, adminApi, useDatos } from '../api';
 import { PageHeader, Spinner, btnGhost, btnPrimary, card, input, label, useConfirm, useToast } from '../ui';
 
 const desde = (v: string) => new Date(v).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function Equipo({ email: miCorreo, dueno }: { email: string; dueno: boolean }) {
-  const [equipo, setEquipo] = useState<Admin[] | null>(null);
+  const { data: equipo, error } = useDatos('equipo');
   const [nuevo, setNuevo] = useState({ email: '', nombre: '', password: '' });
   const [verPw, setVerPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
 
-  const cargar = () =>
-    adminApi
-      .equipo()
-      .then((r) => setEquipo(r.equipo))
-      .catch((e) => toast(e.message, 'error'));
   useEffect(() => {
-    cargar();
-  }, []);
+    if (error) toast(error, 'error');
+  }, [error, toast]);
 
   const agregar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +25,6 @@ export function Equipo({ email: miCorreo, dueno }: { email: string; dueno: boole
       toast(r.existia ? `${r.admin.email} ya tenía cuenta: ahora es administrador` : `${r.admin.email} ya puede entrar al panel`);
       setNuevo({ email: '', nombre: '', password: '' });
       setVerPw(false);
-      cargar();
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -49,7 +43,6 @@ export function Equipo({ email: miCorreo, dueno }: { email: string; dueno: boole
     try {
       await adminApi.quitarAdmin(a.id);
       toast('Acceso quitado');
-      cargar();
     } catch (e) {
       toast((e as Error).message, 'error');
     }

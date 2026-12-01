@@ -39,19 +39,20 @@ export const BrandsSection: React.FC<BrandsSectionProps> = ({
   };
 
   return (
-    <section id="marcas" className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-8 w-full flex flex-col gap-5">
+    <section id="marcas" className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-8 w-full flex flex-col gap-3 sm:gap-5 overflow-hidden">
       {/* UNIFIED: "Tus marcas favoritas" Grid (Mobile 2-col & Desktop 4-col) */}
-      <div className="flex flex-col gap-4 sm:gap-6">
-        <div className="flex flex-col items-center justify-center text-center gap-1 pt-1 sm:pt-2">
-          <h2 className="font-display text-xl sm:text-3xl text-on-surface tracking-tight font-bold text-balance">
+      <div className="flex flex-col gap-3 sm:gap-6">
+        <div className="flex sm:flex-col items-baseline sm:items-center justify-between sm:justify-center sm:text-center gap-1 pt-1 sm:pt-2">
+          <h2 className="font-display text-lg sm:text-3xl text-on-surface tracking-tight font-bold text-balance">
             Tus marcas favoritas
           </h2>
-          <p className="text-xs sm:text-sm text-on-surface-variant">
+          <p className="hidden sm:block text-xs sm:text-sm text-on-surface-variant">
             Explora los catálogos oficiales por fabricante y disponibilidad inmediata
           </p>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 w-full">
+        {/* En celular: una fila que se desliza; en computador: cuadrícula de 4 */}
+        <div className="flex lg:grid lg:grid-cols-4 gap-2.5 sm:gap-5 overflow-x-auto lg:overflow-visible snap-x snap-mandatory scroll-px-4 md:scroll-px-6 scrollbar-none -mx-4 px-4 md:-mx-6 md:px-6 lg:mx-0 lg:px-0 pb-1">
           {BRAND_CARDS.map((brand) => {
             const isSelected = selectedBrand === brand.key;
             return (
@@ -59,23 +60,23 @@ export const BrandsSection: React.FC<BrandsSectionProps> = ({
                 key={brand.key}
                 type="button"
                 onClick={() => handleBrandClick(brand.key, brand.name, brand.comingSoon)}
-                className={`group rounded-2xl p-4 sm:p-7 flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3 transition-all cursor-pointer border active:scale-[0.98] ${
+                className={`group shrink-0 w-[31%] min-w-[104px] sm:w-[23%] lg:w-auto snap-start rounded-2xl px-2 py-3 sm:p-7 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-3 transition-all cursor-pointer border active:scale-[0.98] ${
                   isSelected
                     ? 'bg-neutral-100 border-[#111111] shadow-md ring-1 ring-[#111111]'
                     : 'bg-surface-card hover:bg-neutral-50 border-border-subtle hover:border-[#111111] hover:shadow-md'
                 }`}
               >
-                <div className="h-9 sm:h-12 w-full flex items-center justify-center text-[#111111]">
+                <div className="h-7 sm:h-12 w-full flex items-center justify-center text-[#111111]">
                   <BrandMarkSvg
                     brandKey={brand.key}
                     className="transition-transform group-hover:scale-105"
                   />
                 </div>
                 <div className="flex flex-col items-center gap-0.5">
-                  <span className="font-bold text-xs sm:text-sm tracking-tight text-[#111111]">
+                  <span className="font-bold text-[11px] sm:text-sm tracking-tight text-[#111111] truncate max-w-full">
                     {brand.name}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-secondary uppercase tracking-wider tabular-nums">
+                  <span className="hidden sm:block text-[10px] sm:text-[11px] font-semibold text-secondary uppercase tracking-wider tabular-nums">
                     {brand.modelsLabel}
                   </span>
                 </div>
