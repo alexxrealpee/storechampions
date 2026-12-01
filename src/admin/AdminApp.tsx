@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, EyeOff, Home, Loader2, LogOut, Package, ShoppingBag, Store, Users } from 'lucide-react';
+import { Eye, EyeOff, Home, Loader2, LogOut, Package, ShieldCheck, ShoppingBag, Store, Users } from 'lucide-react';
 import { AdminProduct, adminApi } from './api';
 import { HERO_DESKTOP_IMAGE } from '../data/catalog';
 import { Draft, emptyDraft, toDraft } from './productDraft';
@@ -8,14 +8,16 @@ import { Inicio } from './views/Inicio';
 import { Pedidos } from './views/Pedidos';
 import { Productos } from './views/Productos';
 import { Clientes } from './views/Clientes';
+import { Equipo } from './views/Equipo';
 import { ProductEditor } from './views/ProductEditor';
 
-type View = 'inicio' | 'pedidos' | 'productos' | 'clientes';
+type View = 'inicio' | 'pedidos' | 'productos' | 'clientes' | 'equipo';
 const VIEWS: { key: View; label: string; icon: React.ElementType }[] = [
   { key: 'inicio', label: 'Inicio', icon: Home },
   { key: 'pedidos', label: 'Pedidos', icon: ShoppingBag },
   { key: 'productos', label: 'Productos', icon: Package },
   { key: 'clientes', label: 'Clientes', icon: Users },
+  { key: 'equipo', label: 'Equipo', icon: ShieldCheck },
 ];
 const viewFromHash = (): View => {
   const h = window.location.hash.replace('#/', '') as View;
@@ -25,16 +27,17 @@ const viewFromHash = (): View => {
 export default function AdminApp() {
   const [status, setStatus] = useState<'checking' | 'out' | 'in'>('checking');
   const [email, setEmail] = useState('');
+  const [dueno, setDueno] = useState(false);
+  const cargarYo = () =>
+    adminApi.me().then((r) => {
+      setEmail(r.email);
+      setDueno(!!r.dueno);
+      setStatus('in');
+    });
 
   useEffect(() => {
     document.title = 'Panel | Store Champions';
-    adminApi
-      .me()
-      .then((r) => {
-        setEmail(r.email);
-        setStatus('in');
-      })
-      .catch(() => setStatus('out'));
+    cargarYo().catch(() => setStatus('out'));
   }, []);
 
   if (status === 'checking') {
@@ -49,15 +52,11 @@ export default function AdminApp() {
     <ToastProvider>
       <ConfirmProvider>
         {status === 'out' ? (
-          <Login
-            onLogin={(e) => {
-              setEmail(e);
-              setStatus('in');
-            }}
-          />
+          <Login onLogin={() => cargarYo().catch(() => setStatus('out'))} />
         ) : (
           <Shell
             email={email}
+            dueno={dueno}
             onLogout={async () => {
               await adminApi.logout().catch(() => {});
               setStatus('out');
@@ -149,7 +148,7 @@ function Login({ onLogin }: { onLogin: (email: string) => void }) {
 }
 
 // ---------- Estructura del panel ----------
-function Shell({ email, onLogout }: { email: string; onLogout: () => void }) {
+function Shell({ email, dueno, onLogout }: { email: string; dueno: boolean; onLogout: () => void }) {
   const [view, setViewState] = useState<View>(viewFromHash);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -261,12 +260,13 @@ function Shell({ email, onLogout }: { email: string; onLogout: () => void }) {
             />
           )}
           {view === 'clientes' && <Clientes />}
+          {view === 'equipo' && <Equipo email={email} dueno={dueno} />}
         </div>
       </main>
 
       {/* Barra inferior (celular) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border-subtle bg-white lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border-subtle bg-white lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         aria-label="Secciones del panel"
       >
@@ -277,7 +277,7 @@ function Shell({ email, onLogout }: { email: string; onLogout: () => void }) {
             aria-current={view === key ? 'page' : undefined}
             className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer ${view === key ? 'text-on-surface' : 'text-secondary'}`}
           >
-            <span className={`grid h-8 w-14 place-items-center rounded-full transition ${view === key ? 'bg-surface-container-high' : ''}`}>
+            <span className={`grid h-8 w-12 place-items-center rounded-full transition ${view === key ? 'bg-surface-container-high' : ''}`}>
               <Icon className="h-5 w-5" />
             </span>
             {text}

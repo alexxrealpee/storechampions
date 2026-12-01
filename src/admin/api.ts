@@ -47,13 +47,26 @@ export interface Resumen {
   ultimos30: { pedidos: number; ventas: number };
 }
 
+export interface Admin {
+  id: number;
+  email: string;
+  nombre: string;
+  telefono: string;
+  dueno: boolean;
+  creado_en: string;
+}
+
 export const adminApi = {
   resumen: () => request<Resumen>('/api/admin/resumen'),
   pedidos: () => request<{ pedidos: AdminPedido[] }>('/api/admin/pedidos'),
   setEstado: (pedidoId: number, statusStep: number) =>
     request<{ ok: boolean }>(`/api/admin/pedidos/${pedidoId}/estado`, json('PUT', { statusStep })),
   clientes: () => request<{ clientes: Cliente[] }>('/api/admin/clientes'),
-  me: () => request<{ email: string }>('/api/admin/me'),
+  me: () => request<{ email: string; nombre?: string; dueno: boolean }>('/api/admin/me'),
+  equipo: () => request<{ equipo: Admin[] }>('/api/admin/equipo'),
+  agregarAdmin: (data: { email: string; nombre: string; password: string }) =>
+    request<{ admin: Admin; existia: boolean }>('/api/admin/equipo', json('POST', data)),
+  quitarAdmin: (id: number) => request(`/api/admin/equipo/${id}`, json('DELETE')),
   login: (email: string, password: string) =>
     request<{ email: string }>('/api/admin/login', json('POST', { email, password })),
   logout: () => request('/api/admin/logout', json('POST')),
@@ -72,12 +85,18 @@ export const adminApi = {
 };
 
 /** Sube imágenes a img.linnk.pro a través del servidor y devuelve sus URLs. */
-export async function subirImagenes(archivos: FileList | File[]): Promise<string[]> {
+export async function subirImagenes(
+  archivos: FileList | File[],
+  opciones: { nombre?: string; desde?: number } = {}
+): Promise<{ urls: string[]; peso?: { antes: number; despues: number } }> {
   const form = new FormData();
+  // Los campos de texto van antes que los archivos para que el servidor los tenga al procesarlos
+  if (opciones.nombre) form.append('nombre', opciones.nombre);
+  if (opciones.desde) form.append('desde', String(opciones.desde));
   for (const a of Array.from(archivos)) form.append('imagen', a);
-  const data = await request<{ urls: string[] }>('/api/subir-imagen', {
+  const data = await request<{ urls: string[]; peso?: { antes: number; despues: number } }>('/api/subir-imagen', {
     method: 'POST',
     body: form,
   });
-  return data.urls || [];
+  return { urls: data.urls || [], peso: data.peso };
 }

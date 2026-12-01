@@ -9,6 +9,7 @@ import express from 'express';
 import multer from 'multer';
 import { pool, initDb, rowToProduct } from './db.js';
 import { uploadToImgHost, ImageHostError } from './imagehost.js';
+import { optimizeImage } from './imageopt.js';
 import { cleanProduct, num } from './products.js';
 import { wooRouter } from './woo.js';
 import { adminAuthRouter, authConfigured, cuentaRouter, syncAdminFromEnv, verificarAdmin } from './auth.js';
@@ -148,7 +149,7 @@ app.post('/api/admin/productos/importar', verificarAdmin, async (req, res) => {
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 10 },
+  limits: { fileSize: 20 * 1024 * 1024, files: 10 }, // se comprimen antes de enviarlas
   fileFilter: (_req, file, cb) => {
     if (ALLOWED_TYPES.has(file.mimetype)) cb(null, true);
     else cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'imagen'));
@@ -159,7 +160,7 @@ function uploadImages(req, res, next) {
   upload.array('imagen', 10)(req, res, (err) => {
     if (!err) return next();
     const messages = {
-      LIMIT_FILE_SIZE: 'Cada imagen debe pesar máximo 8 MB',
+      LIMIT_FILE_SIZE: 'Cada imagen debe pesar máximo 20 MB',
       LIMIT_FILE_COUNT: 'Máximo 10 imágenes por subida',
       LIMIT_UNEXPECTED_FILE: 'Solo se permiten imágenes JPG, PNG, WEBP, GIF o AVIF',
     };
@@ -170,8 +171,21 @@ function uploadImages(req, res, next) {
 app.post('/api/subir-imagen', verificarAdmin, uploadImages, async (req, res) => {
   if (!req.files?.length) return res.status(400).json({ error: 'No llegó ninguna imagen' });
   try {
-    const urls = await uploadToImgHost(req.files);
-    res.json({ ok: true, url: urls[0], urls });
+    // Nombre del producto (lo envía el editor) para nombrar las fotos: mejor SEO de imágenes
+    const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.slice(0, 200) : '';
+    const desde = Math.max(0, Number(req.body?.desde) || 0);
+    const optimizadas = [];
+    for (const [i, f] of req.files.entries()) {
+      const o = await optimizeImage(f, { nombre, indice: desde + i + 1 });
+      if (!o.optimizada && o.despues > 8 * 1024 * 1024) {
+        return res.status(400).json({ error: `"${f.originalname}" no se pudo optimizar y pesa más de 8 MB. Prueba con una foto JPG o PNG.` });
+      }
+      optimizadas.push(o);
+    }
+    const urls = await uploadToImgHost(optimizadas);
+    const antes = optimizadas.reduce((n, f) => n + f.antes, 0);
+    const despues = optimizadas.reduce((n, f) => n + f.despues, 0);
+    res.json({ ok: true, url: urls[0], urls, peso: { antes, despues } });
   } catch (e) {
     console.error('[subir-imagen]', e.message);
     res.status(e instanceof ImageHostError ? e.status : 500).json({ error: e instanceof ImageHostError ? e.message : 'Fallo al subir la imagen' });

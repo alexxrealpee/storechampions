@@ -47,3 +47,11 @@ export function isSizeAvailable(product: Product, size: string): boolean {
   if (!product.variants?.length) return product.inStock !== false;
   return product.variants.some((v) => (!v.size || v.size === size) && v.available);
 }
+
+/** Texto alternativo de la foto de un producto (accesibilidad y SEO de imágenes). */
+export function altFor(product: Product, vista?: number): string {
+  const name = product.name.trim();
+  const brand = product.brand && !name.toLowerCase().includes(product.brand.toLowerCase()) ? ` ${product.brand}` : '';
+  const color = product.colorway?.length ? `, color ${product.colorway.join(' y ').toLowerCase()}` : '';
+  return `${name}${brand}${color}${vista ? `, vista ${vista}` : ''}`;
+}

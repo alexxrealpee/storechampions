@@ -43,9 +43,11 @@ export function ProductEditor({
     if (!list.length) return;
     setUploading(list.length);
     try {
-      const urls = await subirImagenes(list);
+      const { urls, peso } = await subirImagenes(list, { nombre: [d.brand, d.name].filter(Boolean).join(' '), desde: d.images.length });
       setD((prev) => ({ ...prev, images: [...prev.images, ...urls] }));
-      toast(urls.length === 1 ? 'Foto subida' : `${urls.length} fotos subidas`);
+      const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+      const ahorro = peso && peso.antes > peso.despues ? `, de ${kb(peso.antes)} a ${kb(peso.despues)}` : '';
+      toast((urls.length === 1 ? 'Foto subida y optimizada' : `${urls.length} fotos subidas y optimizadas`) + ahorro);
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -148,7 +150,7 @@ export function ProductEditor({
       <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 lg:grid-cols-[1fr_320px] lg:items-start">
         <div className="flex flex-col gap-5">
           {/* Fotos */}
-          <Section title="Fotos" hint="La primera es la principal. La segunda aparece al pasar el mouse en la tienda.">
+          <Section title="Fotos" hint="La primera es la principal y la segunda aparece al pasar el mouse. Cada foto se convierte a WebP, se reduce a 1200 px y se nombra con el producto para los buscadores.">
             <div
               onDragOver={(e) => {
                 e.preventDefault();

@@ -10,6 +10,8 @@ export interface Usuario {
   ciudad: string;
   direccion: string;
   creado_en?: string;
+  /** Dueño de la tienda (cuenta de ADMIN_EMAIL) */
+  dueno?: boolean;
 }
 
 export interface PerfilInput {

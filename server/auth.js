@@ -12,6 +12,9 @@ const COOKIE = 'sc_session';
 const SESSION_DAYS = 30;
 
 export const authConfigured = () => SESSION_SECRET.length >= 32;
+/** El dueño es la cuenta de ADMIN_EMAIL: es el único que agrega o quita administradores. */
+export const ownerEmail = () => (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+const isOwner = (u) => !!u && u.rol === 'admin' && u.email === ownerEmail();
 
 // ---------- Contraseñas (scrypt con sal aleatoria) ----------
 export async function hashPassword(password) {
@@ -83,6 +86,7 @@ const publicUser = (u) => ({
   ciudad: u.ciudad,
   direccion: u.direccion,
   creado_en: u.creado_en,
+  dueno: u.rol === 'admin' && u.email === ownerEmail(),
 });
 
 async function loadSessionUser(req) {
@@ -267,8 +271,8 @@ cuentaRouter.put('/perfil', requireUser, async (req, res, next) => {
 
 cuentaRouter.put('/password', requireUser, async (req, res, next) => {
   try {
-    if (req.user.rol === 'admin') {
-      return res.status(400).json({ error: 'La contraseña del administrador se cambia en las variables de entorno de Hostinger' });
+    if (isOwner(req.user)) {
+      return res.status(400).json({ error: 'La contraseña del dueño de la tienda se cambia en la variable ADMIN_PASSWORD de Hostinger' });
     }
     const actual = String(req.body?.actual || '');
     const nueva = String(req.body?.nueva || '');
@@ -370,7 +374,80 @@ adminAuthRouter.post('/logout', (_req, res) => {
   setSession(res, null);
   res.json({ ok: true });
 });
-adminAuthRouter.get('/me', verificarAdmin, (req, res) => res.json({ ok: true, email: req.user.email }));
+adminAuthRouter.get('/me', verificarAdmin, (req, res) =>
+  res.json({ ok: true, email: req.user.email, nombre: req.user.nombre, dueno: isOwner(req.user) })
+);
+
+// ---------- Equipo (varios administradores) ----------
+const equipoRow = (u) => ({
+  id: u.id,
+  email: u.email,
+  nombre: u.nombre,
+  telefono: u.telefono,
+  dueno: u.email === ownerEmail(),
+  creado_en: u.creado_en,
+});
+
+adminAuthRouter.get('/equipo', verificarAdmin, async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query("SELECT id, email, nombre, telefono, creado_en FROM usuarios WHERE rol = 'admin' ORDER BY id ASC");
+    res.json({ equipo: rows.map(equipoRow) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+function soloDueno(req, res, next) {
+  if (!isOwner(req.user)) return res.status(403).json({ error: 'Solo el dueño de la tienda puede cambiar el equipo' });
+  next();
+}
+
+/**
+ * Agrega un administrador. Si el correo ya tiene cuenta (p. ej. de cliente), se le da acceso de
+ * administrador; la contraseña solo se cambia si se escribe una.
+ */
+adminAuthRouter.post('/equipo', verificarAdmin, soloDueno, async (req, res, next) => {
+  try {
+    const email = str(req.body?.email, 190).toLowerCase();
+    const nombre = str(req.body?.nombre, 120);
+    const password = String(req.body?.password || '');
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'El correo no es válido' });
+    if (password && (password.length < MIN_PASSWORD || password.length > 200)) {
+      return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres` });
+    }
+    const [rows] = await pool.query('SELECT * FROM usuarios WHERE email = ?', [email]);
+    const u = rows[0];
+    if (u?.rol === 'admin') return res.status(409).json({ error: 'Ese correo ya es administrador' });
+    if (u) {
+      const hash = password ? await hashPassword(password) : u.password_hash;
+      await pool.query("UPDATE usuarios SET rol = 'admin', nombre = ?, password_hash = ? WHERE id = ?", [nombre || u.nombre, hash, u.id]);
+      return res.json({ ok: true, admin: equipoRow({ ...u, nombre: nombre || u.nombre }), existia: true });
+    }
+    if (!password) return res.status(400).json({ error: 'Escribe una contraseña para la cuenta nueva' });
+    const [r] = await pool.query(
+      "INSERT INTO usuarios (email, password_hash, rol, nombre) VALUES (?, ?, 'admin', ?)",
+      [email, await hashPassword(password), nombre]
+    );
+    res.status(201).json({ ok: true, admin: equipoRow({ id: r.insertId, email, nombre, telefono: '', creado_en: new Date().toISOString() }), existia: false });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Quita el acceso de administrador (la cuenta queda como cliente; no se borra nada). */
+adminAuthRouter.delete('/equipo/:id', verificarAdmin, soloDueno, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query('SELECT id, email, rol FROM usuarios WHERE id = ?', [Number(req.params.id)]);
+    const u = rows[0];
+    if (!u || u.rol !== 'admin') return res.status(404).json({ error: 'No es administrador' });
+    if (u.email === ownerEmail()) return res.status(400).json({ error: 'La cuenta del dueño no se puede quitar' });
+    // verificarAdmin lee el rol en cada petición: pierde el acceso al panel al instante
+    await pool.query("UPDATE usuarios SET rol = 'cliente' WHERE id = ?", [u.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+});
 
 adminAuthRouter.get('/clientes', verificarAdmin, async (_req, res, next) => {
   try {

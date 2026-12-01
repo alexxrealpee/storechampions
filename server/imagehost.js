@@ -1,11 +1,12 @@
 // Subida de imágenes a img.linnk.pro (upload.php) y re-subida de imágenes externas
 import crypto from 'node:crypto';
 import { pool } from './db.js';
+import { optimizeImage } from './imageopt.js';
 
 const IMG_API_KEY = () => process.env.IMG_API_KEY || '';
 const IMG_UPLOAD_URL = () => process.env.IMG_UPLOAD_URL || 'https://img.linnk.pro/upload.php';
 export const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 20 * 1024 * 1024; // se comprimen antes de subirlas
 
 export class ImageHostError extends Error {
   constructor(message, status = 502) {
@@ -67,7 +68,7 @@ function isPublicHttpUrl(raw) {
  * Recuerda cada imagen ya migrada para no subirla dos veces si la migración se repite.
  * Devuelve la URL nueva, o la original si no se pudo migrar (con el motivo en `error`).
  */
-export async function rehostImage(sourceUrl, { allowPrivate = false } = {}) {
+export async function rehostImage(sourceUrl, { allowPrivate = false, nombre = '', indice = 0 } = {}) {
   const url = String(sourceUrl || '').trim();
   if (!url) return { url: '' };
   const key = sha(url);
@@ -81,17 +82,18 @@ export async function rehostImage(sourceUrl, { allowPrivate = false } = {}) {
     const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     if (!ALLOWED_IMAGE_TYPES.has(type)) return { url, error: `Formato no permitido (${type || 'desconocido'})` };
     const len = Number(r.headers.get('content-length') || 0);
-    if (len > MAX_BYTES) return { url, error: 'Imagen de más de 8 MB' };
+    if (len > MAX_BYTES) return { url, error: 'Imagen de más de 20 MB' };
     const buffer = Buffer.from(await r.arrayBuffer());
-    if (buffer.length > MAX_BYTES) return { url, error: 'Imagen de más de 8 MB' };
+    if (buffer.length > MAX_BYTES) return { url, error: 'Imagen de más de 20 MB' };
     const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'imagen');
-    const [nueva] = await uploadToImgHost([{ buffer, mimetype: type, originalname: name }]);
+    const opt = await optimizeImage({ buffer, mimetype: type, originalname: name }, { nombre, indice });
+    const [nueva] = await uploadToImgHost([opt]);
     if (!nueva) return { url, error: 'img.linnk.pro no devolvió la dirección' };
     await pool.query(
       'INSERT INTO imagenes_migradas (origen_hash, origen, url) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE url = VALUES(url)',
       [key, url.slice(0, 2000), nueva]
     );
-    return { url: nueva };
+    return { url: nueva, antes: opt.antes, despues: opt.despues };
   } catch (e) {
     return { url, error: e.message };
   }

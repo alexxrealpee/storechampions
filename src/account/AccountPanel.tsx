@@ -450,14 +450,14 @@ function Security() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
-  if (user?.rol === 'admin') {
+  if (user?.dueno) {
     return (
       <div className="flex flex-col gap-4">
         <a href="/admin" className={`${btnPrimary}`}>
           <ShieldCheck className="w-4 h-4" /> Abrir panel de administración
         </a>
         <p className="text-[13px] text-on-surface-variant">
-          La contraseña del administrador se cambia en Hostinger, en la variable ADMIN_PASSWORD.
+          La contraseña del dueño de la tienda se cambia en Hostinger, en la variable ADMIN_PASSWORD.
         </p>
       </div>
     );
@@ -482,6 +482,11 @@ function Security() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 max-w-md">
+      {user?.rol === 'admin' && (
+        <a href="/admin" className={`${btnPrimary}`}>
+          <ShieldCheck className="w-4 h-4" /> Abrir panel de administración
+        </a>
+      )}
       <div>
         <label className={lbl} htmlFor="pw-actual">Contraseña actual</label>
         <PasswordInput id="pw-actual" value={actual} onChange={setActual} autoComplete="current-password" />

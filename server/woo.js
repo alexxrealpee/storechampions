@@ -339,8 +339,8 @@ wooRouter.post('/', express.json({ limit: '8mb' }), async (req, res) => {
       const map = new Map();
       const urls = [...new Set([...(wc.images ?? []), ...(wc.variations ?? []).map((v) => v.image).filter(Boolean)])];
       if (rehost) {
-        for (const u of urls) {
-          const r = await rehostImage(u);
+        for (const [i, u] of urls.entries()) {
+          const r = await rehostImage(u, { nombre: decodeEntities(wc.name ?? ''), indice: i + 1 });
           map.set(u, r.url);
           if (r.error) avisos.push(`Imagen no migrada (${r.error}): ${u}`);
         }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Heart, ShoppingCart } from 'lucide-react';
 import { Product } from '../types/store';
-import { formatCOP, formatCOPShort } from '../utils/format';
+import { formatCOP, formatCOPShort, altFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 
 interface ProductCardProps {
@@ -84,7 +84,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         <ResilientImage
           src={product.image}
-          alt={product.name}
+          alt={altFor(product)}
           fallbackTitle={product.name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />

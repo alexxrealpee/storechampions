@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { Product } from '../types/store';
-import { buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor } from '../utils/format';
+import { buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 
 interface ProductDetailModalProps {
@@ -103,7 +103,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               )}
               <ResilientImage
                 src={activeImg}
-                alt={product.name}
+                alt={altFor(product)}
                 fallbackTitle={product.name}
                 className="w-full h-full object-cover"
               />
@@ -123,7 +123,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   >
                     <ResilientImage
                       src={img}
-                      alt={`${product.name} vista ${idx + 1}`}
+                      alt={altFor(product, idx + 1)}
                       className="w-full h-full object-cover"
                     />
                   </button>
