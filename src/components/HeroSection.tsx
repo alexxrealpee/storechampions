@@ -97,6 +97,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="relative w-full rounded-2xl overflow-hidden bg-[#f6f5f2] text-[#111111] shadow-lg border border-border-subtle min-h-[490px] flex items-center">
           <ResilientImage
             src={HERO_DESKTOP_IMAGE}
+            loading="eager"
+            fetchPriority="high"
             alt="Zapatillas exclusivas Store Champions Colombia"
             className="absolute inset-y-0 right-0 w-[56%] h-full object-cover object-[50%_62%]"
             fallbackTitle="Store Champions Colombia"
@@ -188,6 +190,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#f6f5f2]">
             <ResilientImage
               src={HERO_MOBILE_IMAGE}
+            loading="eager"
+            fetchPriority="high"
               alt="Zapatillas exclusivas Store Champions Colombia"
               className="w-full h-full object-cover object-[50%_58%]"
               fallbackTitle="Store Champions Colombia"
