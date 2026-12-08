@@ -17,11 +17,11 @@ import {
 import {
   BRAND_CARDS,
   SIZE_GUIDE_APPAREL,
-  SIZE_GUIDE_SHOES,
   INITIAL_ORDERS,
 } from '../data/catalog';
 import { AccountPanel } from '../account/AccountPanel';
 import { useCatalog } from '../data/catalogStore';
+import { SizeGuide } from './SizeGuide';
 import { ActiveModal, BrandKey, OrderRecord, Product } from '../types/store';
 import { buildWhatsAppUrl, formatCOP } from '../utils/format';
 import { BrandMarkSvg } from './BrandMarkSvg';
@@ -258,30 +258,9 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             <>
               <div>
                 <h4 className="font-display font-bold text-sm uppercase text-on-surface mb-2">
-                  Calzado Deportivo &amp; Gama Alta 1.1
+                  Calzado
                 </h4>
-                <div className="overflow-x-auto rounded-xl border border-border-subtle">
-                  <table className="w-full text-left text-xs tabular-nums">
-                    <thead className="bg-surface-container text-on-surface font-bold uppercase">
-                      <tr>
-                        <th className="px-3 py-2.5">Talla COL / EU</th>
-                        <th className="px-3 py-2.5">US Dama</th>
-                        <th className="px-3 py-2.5">US Hombre</th>
-                        <th className="px-3 py-2.5">Centímetros (CM)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-subtle">
-                      {SIZE_GUIDE_SHOES.map((row) => (
-                        <tr key={row.col} className="hover:bg-surface-container-low">
-                          <td className="px-3 py-2 font-extrabold text-on-surface">{row.col}</td>
-                          <td className="px-3 py-2 text-on-surface-variant">{row.usWomen}</td>
-                          <td className="px-3 py-2 text-on-surface-variant">{row.usMen}</td>
-                          <td className="px-3 py-2 font-semibold">{row.cm} cm</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <SizeGuide />
               </div>
 
               <div>

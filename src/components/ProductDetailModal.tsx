@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   Heart,
   MessageCircle,
   Ruler,
@@ -12,6 +13,7 @@ import {
 import { Product } from '../types/store';
 import { buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
+import { SizeGuide, defaultLine, isShoeSizes } from './SizeGuide';
 import { hasDetail, loadProductDetail, peekDetail } from '../data/catalogStore';
 
 interface ProductDetailModalProps {
@@ -52,6 +54,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       if (first) setSelectedSize(first);
     }
   }, [ready]);
+  // Guía de tallas dentro de la ficha (solo calzado): el enlace la abre y la lleva a la vista
+  const shoe = isShoeSizes(product.sizes);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideRef = useRef<HTMLDetailsElement>(null);
+  const openGuide = () => {
+    if (!shoe) return onOpenSizeGuide();
+    setGuideOpen(true);
+    requestAnimationFrame(() => guideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  };
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name);
   const [activeImg, setActiveImg] = useState(product.image);
   const variant = variantFor(product, selectedSize, selectedColor);
@@ -228,7 +239,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={onOpenSizeGuide}
+                    onClick={openGuide}
                     className="text-xs font-bold text-primary-container hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Ruler className="w-3.5 h-3.5" />
@@ -279,6 +290,30 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       </React.Fragment>
                     ))}
                   </dl>
+                )}
+
+                {shoe && (
+                  <details
+                    ref={guideRef}
+                    open={guideOpen}
+                    onToggle={(e) => setGuideOpen(e.currentTarget.open)}
+                    className="group mt-3 rounded-2xl border border-border-subtle bg-surface-card scroll-mt-4"
+                  >
+                    <summary className="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                      <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-on-surface">
+                        <Ruler className="w-4 h-4 text-badge-shipping" />
+                        Guía de tallas
+                      </span>
+                      <ChevronDown className="w-4 h-4 text-on-surface-variant transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="px-4 pb-4">
+                      <SizeGuide
+                        key={product.id}
+                        initial={defaultLine(product.gender, selectedSize)}
+                        selectedSize={selectedSize}
+                      />
+                    </div>
+                  </details>
                 )}
               </div>
             </div>
