@@ -41,7 +41,7 @@ const baseName = (originalname) => String(originalname ?? '').replace(/\.[a-z0-9
  * Devuelve un archivo con la misma forma más datos del ahorro. Nunca lanza error:
  * si algo falla, devuelve la foto original para no impedir la subida.
  */
-export async function optimizeImage(file, { nombre = '', indice = 0 } = {}) {
+export async function optimizeImage(file, { nombre = '', indice = 0, maxSide = MAX_SIDE } = {}) {
   const antes = file.buffer.length;
   const nameBase = seoName(nombre) || seoName(baseName(file.originalname)) || 'producto';
   const suffix = indice > 1 ? `-${indice}` : '';
@@ -54,7 +54,7 @@ export async function optimizeImage(file, { nombre = '', indice = 0 } = {}) {
   try {
     const { data, info } = await sharp(file.buffer, { failOn: 'none', limitInputPixels: 50_000_000 })
       .rotate()
-      .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+      .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: WEBP_QUALITY, effort: 4, smartSubsample: true })
       .toBuffer({ resolveWithObject: true });
     // Si ya era un WebP pequeño y no ganamos nada, se conserva el original

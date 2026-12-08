@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  Copy,
   CreditCard,
+  Landmark,
+  Upload,
   MessageCircle,
   Minus,
   Package,
@@ -13,7 +16,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { COLOMBIAN_DEPARTMENTS } from '../data/catalog';
+import { BANK_ACCOUNT, COLOMBIAN_DEPARTMENTS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
 import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
@@ -55,6 +58,44 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [address, setAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Contraentrega');
   const [formError, setFormError] = useState('');
+  // Transferencia: el cliente paga y sube la foto del comprobante antes de confirmar
+  const [receiptUrl, setReceiptUrl] = useState('');
+  const [receiptPreview, setReceiptPreview] = useState('');
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const isTransfer = paymentMethod === 'Transferencia Bancolombia';
+
+  const uploadReceipt = async (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFormError('Sube el comprobante como foto o captura de pantalla.');
+      return;
+    }
+    setFormError('');
+    setReceiptBusy(true);
+    setReceiptPreview(URL.createObjectURL(file));
+    try {
+      const fd = new FormData();
+      fd.append('comprobante', file);
+      const r = await fetch('/api/comprobante', { method: 'POST', body: fd });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.url) throw new Error(data.error || 'No se pudo subir el comprobante.');
+      setReceiptUrl(data.url);
+    } catch (e) {
+      setReceiptUrl('');
+      setReceiptPreview('');
+      setFormError((e as Error).message);
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const copyAccount = () => {
+    navigator.clipboard?.writeText(BANK_ACCOUNT.numero).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
 
   // Si el cliente inició sesión, llena el formulario con sus datos guardados
@@ -101,6 +142,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setFormError('Por favor completa nombre, documento, WhatsApp, departamento, ciudad y dirección de entrega.');
       return;
     }
+    if (isTransfer && !receiptUrl) {
+      setFormError(receiptBusy ? 'Espera a que termine de subir el comprobante.' : 'Sube el comprobante de la transferencia para confirmar el pedido.');
+      return;
+    }
     if (doc.length < 5) {
       setFormError('Revisa el número de documento: parece incompleto.');
       return;
@@ -132,6 +177,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       subtotal,
       shippingCost,
       codFee: paymentMethod === 'Contraentrega' ? COD_FEE : 0,
+      receiptUrl: isTransfer ? receiptUrl : undefined,
       total,
       statusStep: 0,
       estimatedDelivery: principal
@@ -142,6 +188,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     onOrderCreated(newOrder);
     if (user) saveOrder(newOrder).catch(() => {});
     onClearCart();
+    setReceiptUrl('');
+    setReceiptPreview('');
     setConfirmedOrder(newOrder);
     setStep('confirmed');
   };
@@ -151,7 +199,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         confirmedOrder.total
       )}. Productos: ${confirmedOrder.items
         .map((i) => `${i.quantity}x ${i.name} Talla ${i.size}`)
-        .join(', ')}.`
+        .join(', ')}.${confirmedOrder.receiptUrl ? ` Comprobante de pago: ${confirmedOrder.receiptUrl}` : ''}`
     : `Hola Store Champions! Quiero confirmar mi carrito por WhatsApp: ${items
         .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
         .join(', ')} (Total ${formatCOP(total)}).`;
@@ -242,6 +290,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex justify-between">
                     <span className="text-on-surface-variant">Transportadora</span>
                     <span className="font-bold text-on-surface">{confirmedOrder.courier}</span>
+                  </div>
+                )}
+                {confirmedOrder.receiptUrl && (
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">Comprobante</span>
+                    <a href={confirmedOrder.receiptUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-badge-shipping underline">
+                      Recibido · ver
+                    </a>
                   </div>
                 )}
                 {!!confirmedOrder.codFee && (
@@ -514,21 +570,30 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Método de Pago
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['Contraentrega', 'PSE', 'PayU', 'Efecty / Baloto'] as PaymentMethod[]).map(
+                  {(['Transferencia Bancolombia', 'Contraentrega', 'PSE', 'PayU', 'Efecty / Baloto'] as PaymentMethod[]).map(
                     (method) => (
                       <button
                         key={method}
                         type="button"
                         onClick={() => setPaymentMethod(method)}
-                        className={`p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
+                        className={`${method === 'Transferencia Bancolombia' ? 'col-span-2 ' : ''}p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
                           paymentMethod === method
                             ? 'bg-badge-new text-on-primary border-badge-new'
                             : 'bg-surface-container-low text-on-surface border-border-subtle hover:bg-surface-container'
                         }`}
                       >
-                        <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                        {method === 'Transferencia Bancolombia' ? (
+                          <Landmark className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                        )}
                         <span className="min-w-0 flex flex-col leading-tight">
                           <span className="truncate">{method}</span>
+                          {method === 'Transferencia Bancolombia' && (
+                            <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
+                              Transfiere y sube el comprobante · sin recargo
+                            </span>
+                          )}
                           {method === 'Contraentrega' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
                               Pagas al recibir · +{formatCOP(COD_FEE)}
@@ -539,6 +604,68 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     )
                   )}
                 </div>
+
+                {isTransfer && (
+                  <div className="mt-3 rounded-2xl border border-border-subtle bg-surface-card p-4 flex flex-col gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-on-surface">1. Transfiere {formatCOP(total)} a esta cuenta</p>
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                        <dt className="text-on-surface-variant">Banco</dt>
+                        <dd className="font-semibold text-on-surface">{BANK_ACCOUNT.banco}</dd>
+                        <dt className="text-on-surface-variant">Titular</dt>
+                        <dd className="font-semibold text-on-surface">{BANK_ACCOUNT.titular}</dd>
+                        <dt className="text-on-surface-variant">Tipo</dt>
+                        <dd className="font-semibold text-on-surface">{BANK_ACCOUNT.tipo}</dd>
+                        <dt className="text-on-surface-variant self-center">Número</dt>
+                        <dd className="flex items-center gap-2">
+                          <span className="font-display text-base font-extrabold tabular-nums tracking-wide text-on-surface">
+                            {BANK_ACCOUNT.numero}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={copyAccount}
+                            className="inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold text-on-surface hover:bg-surface-container-high cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" />
+                            {copied ? 'Copiado' : 'Copiar'}
+                          </button>
+                        </dd>
+                      </dl>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-bold text-on-surface mb-2">2. Sube el comprobante de pago</p>
+                      <label
+                        className={`flex items-center gap-3 rounded-xl border-2 border-dashed p-3 cursor-pointer transition-colors ${
+                          receiptUrl ? 'border-badge-shipping bg-badge-shipping/5' : 'border-border-subtle hover:border-on-surface/40'
+                        }`}
+                      >
+                        {receiptPreview ? (
+                          <img src={receiptPreview} alt="Comprobante" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                        ) : (
+                          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-surface-container">
+                            <Upload className="w-5 h-5 text-on-surface-variant" />
+                          </span>
+                        )}
+                        <span className="min-w-0 text-xs leading-snug">
+                          <span className="block font-bold text-on-surface">
+                            {receiptBusy ? 'Subiendo comprobante…' : receiptUrl ? 'Comprobante recibido' : 'Toca para subir la foto o captura'}
+                          </span>
+                          <span className="text-on-surface-variant">
+                            {receiptUrl ? 'Toca para cambiarlo' : 'JPG, PNG o captura de pantalla'}
+                          </span>
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          disabled={receiptBusy}
+                          onChange={(e) => uploadReceipt(e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
               </div>
             </form>
           )}
@@ -610,7 +737,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 form="checkout-form"
                 className="w-full py-3 rounded-full bg-badge-new text-on-primary font-bold text-sm hover:opacity-90 cursor-pointer"
               >
-                Confirmar Pedido · {formatCOP(total)}
+                {receiptBusy ? 'Subiendo comprobante…' : `Confirmar Pedido · ${formatCOP(total)}`}
               </button>
             )}
           </div>

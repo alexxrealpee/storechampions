@@ -480,6 +480,14 @@ export const PRODUCTS: Product[] = [
 ];
 
 /** Los 32 departamentos de Colombia y Bogotá D.C. (para el formulario de envío) */
+/** Cuenta para pagos por transferencia */
+export const BANK_ACCOUNT = {
+  banco: 'Bancolombia',
+  titular: 'Juan Camilo Mejía',
+  tipo: 'Cuenta de ahorros',
+  numero: '75264952433',
+};
+
 export const COLOMBIAN_DEPARTMENTS = [
   'Amazonas', 'Antioquia', 'Arauca', 'Atlántico', 'Bogotá D.C.', 'Bolívar', 'Boyacá', 'Caldas', 'Caquetá',
   'Casanare', 'Cauca', 'Cesar', 'Chocó', 'Córdoba', 'Cundinamarca', 'Guainía', 'Guaviare', 'Huila',

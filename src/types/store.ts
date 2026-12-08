@@ -109,6 +109,7 @@ export interface CartItem {
 }
 
 export type PaymentMethod =
+  | 'Transferencia Bancolombia'
   | 'Contraentrega'
   | 'PSE'
   | 'PayU'
@@ -139,6 +140,8 @@ export interface OrderRecord {
   shippingCost: number;
   /** Recargo por pago contra entrega */
   codFee?: number;
+  /** Foto del comprobante de la transferencia */
+  receiptUrl?: string;
   total: number;
   statusStep: number; // 0: Confirmado, 1: Alistamiento, 2: Despachado, 3: En camino
   estimatedDelivery: string;

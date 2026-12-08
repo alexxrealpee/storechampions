@@ -203,6 +203,16 @@ function OrderCard({ order }: { order: OrderRecord }) {
             )}
             <dt className="text-on-surface-variant">Envío</dt>
             <dd className="text-on-surface">{order.shippingCost ? formatCOP(order.shippingCost) : 'Gratis'}</dd>
+            {order.receiptUrl && (
+              <>
+                <dt className="text-on-surface-variant">Comprobante</dt>
+                <dd>
+                  <a href={order.receiptUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-on-surface underline">
+                    Ver comprobante
+                  </a>
+                </dd>
+              </>
+            )}
             {!!order.codFee && (
               <>
                 <dt className="text-on-surface-variant">Contra entrega</dt>

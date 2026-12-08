@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Store Champions — servidor de producción (Hostinger, Node 18+)
 // Sirve la tienda compilada (dist/), la API de productos (MySQL),
 // el login del panel /admin y la subida de imágenes a img.linnk.pro.
@@ -29,7 +30,7 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // La importación de WooCommerce lleva su propio límite (lotes grandes con descripciones)
 // Caché: cualquier escritura invalida lo que pudo cambiar (antes y después de responder)
-const SIN_CAMBIOS = /^\/api\/(?:subir-imagen|admin\/(?:login|logout)|cuenta\/(?:logout|password))/;
+const SIN_CAMBIOS = /^\/api\/(?:subir-imagen|comprobante|admin\/(?:login|logout)|cuenta\/(?:logout|password))/;
 function invalidar(req) {
   const u = req.originalUrl;
   if (SIN_CAMBIOS.test(u)) return; // entrar, salir o subir fotos no cambia datos del panel ni del catálogo
@@ -224,6 +225,48 @@ const upload = multer({
     if (ALLOWED_TYPES.has(file.mimetype)) cb(null, true);
     else cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'imagen'));
   },
+});
+
+// ---------- Comprobantes de pago (transferencia) ----------
+// Cualquier cliente puede subir el suyo al hacer el pedido; se limita por IP para evitar abusos.
+// El archivo se guarda con un nombre aleatorio (no se puede adivinar) y sin metadatos.
+const comprobantesPorIp = new Map(); // ip → [marcas de tiempo]
+const COMPROBANTES_POR_HORA = 8;
+function limiteComprobantes(req, res, next) {
+  const ip = req.ip || 'x';
+  const ahora = Date.now();
+  const recientes = (comprobantesPorIp.get(ip) || []).filter((t) => ahora - t < 3600_000);
+  if (recientes.length >= COMPROBANTES_POR_HORA) {
+    return res.status(429).json({ error: 'Subiste muchos comprobantes seguidos. Intenta en un rato o envíalo por WhatsApp.' });
+  }
+  recientes.push(ahora);
+  comprobantesPorIp.set(ip, recientes);
+  if (comprobantesPorIp.size > 5000) comprobantesPorIp.clear();
+  next();
+}
+
+app.post('/api/comprobante', limiteComprobantes, (req, res) => {
+  upload.single('comprobante')(req, res, async (err) => {
+    if (err) {
+      const msg =
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'El comprobante pesa más de 20 MB.'
+          : 'Sube una foto o captura de pantalla (JPG, PNG o WebP).';
+      return res.status(400).json({ error: msg });
+    }
+    if (!req.file) return res.status(400).json({ error: 'No llegó el comprobante' });
+    try {
+      const nombre = `comprobante-${crypto.randomBytes(9).toString('hex')}`;
+      // 2000 px: el texto del comprobante debe seguir siendo legible
+      const o = await optimizeImage(req.file, { nombre, maxSide: 2000 });
+      if (o.despues > 8 * 1024 * 1024) return res.status(400).json({ error: 'El comprobante es demasiado pesado. Sube una captura de pantalla.' });
+      const [url] = await uploadToImgHost([o]);
+      res.json({ ok: true, url });
+    } catch (e) {
+      console.error('[POST /api/comprobante]', e.message);
+      res.status(e instanceof ImageHostError ? e.status || 502 : 500).json({ error: 'No se pudo subir el comprobante. Intenta de nuevo o envíalo por WhatsApp.' });
+    }
+  });
 });
 
 function uploadImages(req, res, next) {

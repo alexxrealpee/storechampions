@@ -110,6 +110,17 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
               <dd className="break-all">{p.cliente.email}</dd>
               <dt className="text-secondary">Pago</dt>
               <dd>{p.paymentMethod}</dd>
+              {p.receiptUrl && (
+                <>
+                  <dt className="text-secondary">Comprobante</dt>
+                  <dd>
+                    <a href={p.receiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold underline">
+                      <img src={p.receiptUrl} alt="" className="h-12 w-12 rounded-lg object-cover border border-black/10" loading="lazy" />
+                      Ver comprobante
+                    </a>
+                  </dd>
+                </>
+              )}
               {p.courier && (
                 <>
                   <dt className="text-secondary">Envío por</dt>
