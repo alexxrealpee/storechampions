@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Heart, ShoppingCart } from 'lucide-react';
 import { Product } from '../types/store';
-import { formatCOP, formatCOPShort, altFor } from '../utils/format';
+import { formatCOP, formatCOPShort, altFor, sortSizes } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 
 interface ProductCardProps {
@@ -26,6 +26,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     product.colors?.[0]?.name
   );
   const [justAdded, setJustAdded] = useState(false);
+
+  // Todas las tallas del producto, en orden (antes se cortaban en 5 y faltaban la 35 o la 44)
+  const sizes = sortSizes(product.sizes);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -98,9 +101,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="hidden sm:flex absolute bottom-2 inset-x-2 bg-surface-card/95 backdrop-blur-sm rounded-xl py-1.5 px-2.5 items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity shadow-sm"
           >
-            <span className="text-[11px] font-semibold text-on-surface-variant">Talla:</span>
-            <div className="flex items-center gap-1">
-              {product.sizes.slice(0, 5).map((sz) => (
+            <span className="text-[11px] font-semibold text-on-surface-variant self-start pt-0.5">Talla:</span>
+            <div className="flex flex-wrap justify-end items-center gap-1">
+              {sizes.map((sz) => (
                 <button
                   key={sz}
                   type="button"
@@ -189,7 +192,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 Talla ({product.sizes[0] === 'M' ? 'Ropa' : 'Col / US'}):
               </span>
               <div className="flex flex-wrap items-center gap-1">
-                {product.sizes.slice(0, 5).map((sz) => (
+                {sizes.map((sz) => (
                   <button
                     key={sz}
                     type="button"

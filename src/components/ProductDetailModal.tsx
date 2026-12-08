@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Product } from '../types/store';
-import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
+import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, sortSizes, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 import { SizeGuide, defaultLine, isShoeSizes } from './SizeGuide';
 import { hasDetail, loadProductDetail, peekDetail } from '../data/catalogStore';
@@ -251,7 +251,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {product.sizes.map((sz) => {
+                  {sortSizes(product.sizes).map((sz) => {
                     const available = isSizeAvailable(product, sz);
                     return (
                       <button

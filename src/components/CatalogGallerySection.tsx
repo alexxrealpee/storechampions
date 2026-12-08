@@ -34,17 +34,7 @@ interface CatalogGallerySectionProps {
 }
 
 const STYLE_TAGS = ['Drop Limitado', 'Running', 'Baloncesto', 'Trail', 'Archivo', 'Gama Alta 1.1', 'Streetwear'];
-const EUR_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43'];
-const COLORWAY_OPTIONS = [
-  { name: 'Negro', hex: '#111111' },
-  { name: 'Blanco', hex: '#ffffff' },
-  { name: 'Rojo', hex: '#c8102e' },
-  { name: 'Gris', hex: '#9ca3af' },
-  { name: 'Crema', hex: '#e7dcc8' },
-  { name: 'Azul', hex: '#1d4ed8' },
-  { name: 'Rosa', hex: '#f472b6' },
-];
-
+const CO_SIZES = ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44'];
 export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
   activeCategory,
   onSelectCategory,
@@ -64,7 +54,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
 }) => {
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [selectedColorway, setSelectedColorway] = useState<string | null>(null);
   const [onlyFreeShipping, setOnlyFreeShipping] = useState(false);
   const [onlyGamaAlta, setOnlyGamaAlta] = useState(false);
   const [onlyDiscounted, setOnlyDiscounted] = useState(false);
@@ -102,7 +91,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       const matchPrice = p.price <= maxPrice;
       const matchStyle = !selectedStyle || Boolean(p.styleTags?.includes(selectedStyle));
       const matchSize = !selectedSize || p.sizes.includes(selectedSize);
-      const matchColor = !selectedColorway || Boolean(p.colorway?.includes(selectedColorway));
       const matchShipping = !onlyFreeShipping || Boolean(p.freeShipping);
       const matchGamaAlta = !onlyGamaAlta || p.qualityTier === 'Gama Alta 1.1';
       const matchDiscount = !onlyDiscounted || Boolean(p.discountPercent);
@@ -119,7 +107,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
         matchPrice &&
         matchStyle &&
         matchSize &&
-        matchColor &&
         matchShipping &&
         matchGamaAlta &&
         matchDiscount &&
@@ -139,7 +126,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
     maxPrice,
     selectedStyle,
     selectedSize,
-    selectedColorway,
     onlyFreeShipping,
     onlyGamaAlta,
     onlyDiscounted,
@@ -173,7 +159,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
     (selectedBrand ? 1 : 0) +
     (selectedStyle ? 1 : 0) +
     (selectedSize ? 1 : 0) +
-    (selectedColorway ? 1 : 0) +
     (maxPrice < 400000 ? 1 : 0) +
     (onlyFreeShipping ? 1 : 0) +
     (onlyGamaAlta ? 1 : 0) +
@@ -182,7 +167,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
   const resetAll = () => {
     setSelectedStyle(null);
     setSelectedSize(null);
-    setSelectedColorway(null);
     setOnlyFreeShipping(false);
     setOnlyGamaAlta(false);
     setOnlyDiscounted(false);
@@ -277,7 +261,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       <div className="flex flex-col gap-2 pt-2 border-t border-border-subtle">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-secondary">
-            Talla (EUR / COL)
+            Talla (COL)
           </span>
           <button
             type="button"
@@ -288,8 +272,8 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5">
-          {EUR_SIZES.map((sz) => {
+        <div className="grid grid-cols-5 gap-1.5">
+          {CO_SIZES.map((sz) => {
             const active = selectedSize === sz;
             return (
               <button
@@ -303,7 +287,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
                 }`}
               >
                 <span className={`text-[8px] font-bold uppercase ${active ? 'text-white/75' : 'text-secondary'}`}>
-                  EUR
+                  CO
                 </span>
                 <span className="text-xs font-extrabold tabular-nums leading-tight">{sz}</span>
               </button>
@@ -340,41 +324,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
               {formatCOPShort(maxPrice)}
             </span>
           </div>
-        </div>
-      </div>
-
-      {/* Colorway */}
-      <div className="flex flex-col gap-2 pt-2 border-t border-border-subtle">
-        <span className="text-[10px] font-extrabold uppercase tracking-wider text-secondary">
-          Colorway
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {COLORWAY_OPTIONS.map((c) => {
-            const active = selectedColorway === c.name;
-            return (
-              <button
-                key={c.name}
-                type="button"
-                title={c.name}
-                aria-label={`Color ${c.name}`}
-                onClick={() => setSelectedColorway(active ? null : c.name)}
-                style={{ backgroundColor: c.hex }}
-                className={`w-7 h-7 rounded-md border transition-transform cursor-pointer flex items-center justify-center ${
-                  active
-                    ? 'ring-2 ring-offset-2 ring-[#111111] scale-105 border-[#111111]'
-                    : 'border-black/20 hover:scale-105'
-                }`}
-              >
-                {active && (
-                  <Check
-                    className={`w-3.5 h-3.5 ${
-                      c.name === 'Blanco' || c.name === 'Crema' ? 'text-[#111111]' : 'text-white'
-                    }`}
-                  />
-                )}
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -582,7 +531,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
                 No encontramos zapatillas con esos filtros
               </p>
               <p className="text-xs text-secondary">
-                Prueba limpiando la talla, color o ajustando el rango de precio.
+                Prueba limpiando la talla o ajustando el rango de precio.
               </p>
               <button
                 type="button"

@@ -60,3 +60,15 @@ export function altFor(product: Product, vista?: number): string {
   const color = product.colorway?.length ? `, color ${product.colorway.join(' y ').toLowerCase()}` : '';
   return `${name}${brand}${color}${vista ? `, vista ${vista}` : ''}`;
 }
+
+const CLOTHING_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+/** Tallas en orden: números de menor a mayor (34, 35 … 44) y ropa de XXS a XXL. */
+export function sortSizes(sizes: string[]): string[] {
+  const rank = (s: string) => {
+    const n = parseFloat(s.replace(',', '.'));
+    if (Number.isFinite(n)) return n;
+    const i = CLOTHING_ORDER.indexOf(s.toUpperCase());
+    return i >= 0 ? 1000 + i : 2000;
+  };
+  return [...sizes].sort((a, b) => rank(a) - rank(b));
+}
