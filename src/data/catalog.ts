@@ -483,8 +483,8 @@ export const PRODUCTS: Product[] = [
 /** Cuentas para pagos por transferencia (el cliente elige a cuál paga y sube el comprobante) */
 export type BankAccount = { id: string; banco: string; detalle: string; numero: string; titular?: string };
 export const BANK_ACCOUNTS: BankAccount[] = [
-  { id: 'bancolombia', banco: 'Bancolombia', detalle: 'Cuenta de ahorros', numero: '75264952433', titular: 'Juan Camilo Mejía' },
   { id: 'llave-bancolombia', banco: 'Bancolombia (llave)', detalle: 'Llave', numero: '@elizabethm501', titular: 'Elizabeth Martínez' },
+  { id: 'bancolombia', banco: 'Bancolombia', detalle: 'Cuenta de ahorros', numero: '75264952433', titular: 'Juan Camilo Mejía' },
   { id: 'davivienda', banco: 'Davivienda', detalle: 'Cuenta de ahorros', numero: '488445627398' },
   { id: 'nequi', banco: 'Nequi', detalle: 'Número Nequi', numero: '3243978705' },
   { id: 'daviplata', banco: 'Daviplata', detalle: 'Número Daviplata', numero: '3243978705' },
