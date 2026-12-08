@@ -40,6 +40,8 @@ const STANDARD_SHIPPING = 15000;
 /** Costo adicional por cada producto (par) cuando el cliente paga al recibir (contra entrega) */
 const COD_FEE = 20000;
 const BOLD_PENDING_KEY = 'sc_bold_pendiente';
+/** Costo adicional por pagar con Bold: 13 % del total (productos + envío). El servidor cobra lo mismo. */
+const BOLD_FEE_RATE = 0.13;
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
@@ -128,7 +130,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       const firma = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(firma.error || 'No se pudo preparar el pago con Bold.');
       // El total que se cobra es el que calculó el servidor con los precios guardados
-      const pedido: OrderRecord = { ...order, total: firma.amount, paymentStatus: 'PENDIENTE' };
+      const pedido: OrderRecord = { ...order, total: firma.amount, boldFee: firma.boldFee, paymentStatus: 'PENDIENTE' };
       if (user) await saveOrder(pedido).catch(() => {});
       localStorage.setItem(BOLD_PENDING_KEY, JSON.stringify(pedido));
       setBoldBusy('Abriendo Bold…');
@@ -240,7 +242,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const unidades = items.reduce((n, i) => n + i.quantity, 0);
   const codFeeTotal = COD_FEE * unidades;
   const codFee = step === 'checkout' && paymentMethod === 'Contraentrega' && subtotal > 0 ? codFeeTotal : 0;
-  const total = subtotal + shippingCost + codFee;
+  const boldFeeTotal = Math.round((subtotal + shippingCost) * BOLD_FEE_RATE);
+  const boldFee = step === 'checkout' && paymentMethod === 'Bold' && subtotal > 0 ? boldFeeTotal : 0;
+  const total = subtotal + shippingCost + codFee + boldFee;
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShippingProgress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
@@ -294,6 +298,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       subtotal,
       shippingCost,
       codFee: paymentMethod === 'Contraentrega' ? codFeeTotal : 0,
+      boldFee: paymentMethod === 'Bold' ? boldFeeTotal : 0,
       receiptUrl: isTransfer ? receiptUrl : undefined,
       paidTo: isTransfer ? `${account.banco} ${account.numero}` : undefined,
       total,
@@ -434,6 +439,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <a href={confirmedOrder.receiptUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-badge-shipping underline">
                       Recibido · ver
                     </a>
+                  </div>
+                )}
+                {!!confirmedOrder.boldFee && (
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">Pago con Bold (13%)</span>
+                    <span className="font-bold text-on-surface tabular-nums">{formatCOP(confirmedOrder.boldFee)}</span>
                   </div>
                 )}
                 {!!confirmedOrder.codFee && (
@@ -732,7 +743,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           )}
                           {method === 'Bold' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
-                              Tarjeta, PSE, Nequi y más · sin recargo
+                              Tarjeta, PSE, Nequi y más · +13%
                             </span>
                           )}
                           {method === 'Contraentrega' && (
@@ -853,6 +864,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   {shippingCost === 0 ? 'GRATIS' : formatCOP(shippingCost)}
                 </span>
               </div>
+              {boldFee > 0 && (
+                <div className="flex justify-between text-on-surface-variant">
+                  <span>Pago con Bold (13%)</span>
+                  <span className="tabular-nums font-semibold text-on-surface">{formatCOP(boldFee)}</span>
+                </div>
+              )}
               {codFee > 0 && (
                 <div className="flex justify-between text-on-surface-variant">
                   <span>

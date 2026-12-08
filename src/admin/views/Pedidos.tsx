@@ -80,6 +80,12 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
                 <span className="text-secondary">Envío</span>
                 <span className="tabular-nums">{p.shippingCost ? formatCOP(p.shippingCost) : 'Gratis'}</span>
               </li>
+              {!!p.boldFee && (
+                <li className="flex justify-between px-3.5 py-2.5 text-sm">
+                  <span className="text-secondary">Pago con Bold (13%)</span>
+                  <span className="tabular-nums">{formatCOP(p.boldFee)}</span>
+                </li>
+              )}
               {!!p.codFee && (
                 <li className="flex justify-between px-3.5 py-2.5 text-sm">
                   <span className="text-secondary">Pago contra entrega</span>

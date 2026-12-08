@@ -138,6 +138,8 @@ export interface OrderRecord {
   shippingCost: number;
   /** Recargo por pago contra entrega */
   codFee?: number;
+  /** Costo adicional por pagar con Bold (13 %) */
+  boldFee?: number;
   /** Foto del comprobante de la transferencia */
   receiptUrl?: string;
   /** Cuenta a la que el cliente transfirió ("Nequi 3243978705") */

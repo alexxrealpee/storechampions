@@ -213,6 +213,12 @@ function OrderCard({ order }: { order: OrderRecord }) {
                 </dd>
               </>
             )}
+            {!!order.boldFee && (
+              <>
+                <dt className="text-on-surface-variant">Pago con Bold</dt>
+                <dd className="text-on-surface">{formatCOP(order.boldFee)}</dd>
+              </>
+            )}
             {!!order.codFee && (
               <>
                 <dt className="text-on-surface-variant">Contra entrega</dt>

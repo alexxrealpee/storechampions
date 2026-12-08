@@ -20,6 +20,8 @@ export const boldConfigured = () => !!API_KEY() && !!SECRET();
 // Mismas reglas que el carrito
 const FREE_SHIPPING_THRESHOLD = 250000;
 const STANDARD_SHIPPING = 15000;
+// Costo adicional por pagar con Bold: 13 % sobre el total de la compra (productos + envío)
+export const BOLD_FEE_RATE = 0.13;
 
 const ORDER_RE = /^[A-Za-z0-9_-]{4,60}$/;
 
@@ -56,14 +58,16 @@ export function boldRouter(getProducts) {
         subtotal += priceFor(p, String(i?.size || ''), i?.color ? String(i.color) : undefined) * qty;
       }
       const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING;
-      const amount = Math.round(subtotal + shipping);
+      const base = Math.round(subtotal + shipping);
+      const boldFee = Math.round(base * BOLD_FEE_RATE);
+      const amount = base + boldFee;
       if (amount < 1000) return res.status(400).json({ error: 'El monto mínimo para pagar con Bold es $1.000' });
       const currency = 'COP';
       const integritySignature = crypto
         .createHash('sha256')
         .update(`${orderId}${amount}${currency}${SECRET()}`)
         .digest('hex');
-      res.json({ apiKey: API_KEY(), orderId, amount, currency, integritySignature });
+      res.json({ apiKey: API_KEY(), orderId, amount, boldFee, currency, integritySignature });
     } catch (e) {
       console.error('[POST /api/bold/firma]', e.message);
       res.status(500).json({ error: 'No se pudo preparar el pago. Intenta de nuevo.' });
