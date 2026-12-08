@@ -16,7 +16,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { BANK_ACCOUNT, COLOMBIAN_DEPARTMENTS } from '../data/catalog';
+import { BANK_ACCOUNTS, COLOMBIAN_DEPARTMENTS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
 import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
@@ -62,8 +62,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [receiptUrl, setReceiptUrl] = useState('');
   const [receiptPreview, setReceiptPreview] = useState('');
   const [receiptBusy, setReceiptBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const isTransfer = paymentMethod === 'Transferencia Bancolombia';
+  const [copied, setCopied] = useState('');
+  const [accountId, setAccountId] = useState(BANK_ACCOUNTS[0].id);
+  const account = BANK_ACCOUNTS.find((a) => a.id === accountId) ?? BANK_ACCOUNTS[0];
+  const isTransfer = paymentMethod === 'Transferencia';
 
   const uploadReceipt = async (file?: File) => {
     if (!file) return;
@@ -90,10 +92,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     }
   };
 
-  const copyAccount = () => {
-    navigator.clipboard?.writeText(BANK_ACCOUNT.numero).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const copyAccount = (id: string, numero: string) => {
+    navigator.clipboard?.writeText(numero).then(() => {
+      setCopied(id);
+      setTimeout(() => setCopied(''), 2000);
     });
   };
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
@@ -178,6 +180,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       shippingCost,
       codFee: paymentMethod === 'Contraentrega' ? COD_FEE : 0,
       receiptUrl: isTransfer ? receiptUrl : undefined,
+      paidTo: isTransfer ? `${account.banco} ${account.numero}` : undefined,
       total,
       statusStep: 0,
       estimatedDelivery: principal
@@ -284,7 +287,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-on-surface-variant">Método de pago</span>
-                  <span className="font-bold text-on-surface">{confirmedOrder.paymentMethod}</span>
+                  <span className="font-bold text-on-surface text-right">
+                    {confirmedOrder.paymentMethod}
+                    {confirmedOrder.paidTo ? ` · ${confirmedOrder.paidTo}` : ''}
+                  </span>
                 </div>
                 {confirmedOrder.courier && (
                   <div className="flex justify-between">
@@ -570,28 +576,28 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Método de Pago
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['Transferencia Bancolombia', 'Contraentrega', 'PSE', 'PayU', 'Efecty / Baloto'] as PaymentMethod[]).map(
+                  {(['Transferencia', 'Contraentrega', 'PSE', 'PayU', 'Efecty / Baloto'] as PaymentMethod[]).map(
                     (method) => (
                       <button
                         key={method}
                         type="button"
                         onClick={() => setPaymentMethod(method)}
-                        className={`${method === 'Transferencia Bancolombia' ? 'col-span-2 ' : ''}p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
+                        className={`${method === 'Transferencia' ? 'col-span-2 ' : ''}p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
                           paymentMethod === method
                             ? 'bg-badge-new text-on-primary border-badge-new'
                             : 'bg-surface-container-low text-on-surface border-border-subtle hover:bg-surface-container'
                         }`}
                       >
-                        {method === 'Transferencia Bancolombia' ? (
+                        {method === 'Transferencia' ? (
                           <Landmark className="w-3.5 h-3.5 shrink-0" />
                         ) : (
                           <CreditCard className="w-3.5 h-3.5 shrink-0" />
                         )}
                         <span className="min-w-0 flex flex-col leading-tight">
                           <span className="truncate">{method}</span>
-                          {method === 'Transferencia Bancolombia' && (
+                          {method === 'Transferencia' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
-                              Transfiere y sube el comprobante · sin recargo
+                              Bancolombia, Davivienda, Nequi o Daviplata · sin recargo
                             </span>
                           )}
                           {method === 'Contraentrega' && (
@@ -607,31 +613,56 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                 {isTransfer && (
                   <div className="mt-3 rounded-2xl border border-border-subtle bg-surface-card p-4 flex flex-col gap-3">
-                    <div>
-                      <p className="text-xs font-bold text-on-surface">1. Transfiere {formatCOP(total)} a esta cuenta</p>
-                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                        <dt className="text-on-surface-variant">Banco</dt>
-                        <dd className="font-semibold text-on-surface">{BANK_ACCOUNT.banco}</dd>
-                        <dt className="text-on-surface-variant">Titular</dt>
-                        <dd className="font-semibold text-on-surface">{BANK_ACCOUNT.titular}</dd>
-                        <dt className="text-on-surface-variant">Tipo</dt>
-                        <dd className="font-semibold text-on-surface">{BANK_ACCOUNT.tipo}</dd>
-                        <dt className="text-on-surface-variant self-center">Número</dt>
-                        <dd className="flex items-center gap-2">
-                          <span className="font-display text-base font-extrabold tabular-nums tracking-wide text-on-surface">
-                            {BANK_ACCOUNT.numero}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={copyAccount}
-                            className="inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold text-on-surface hover:bg-surface-container-high cursor-pointer"
-                          >
-                            <Copy className="w-3 h-3" />
-                            {copied ? 'Copiado' : 'Copiar'}
-                          </button>
-                        </dd>
-                      </dl>
-                    </div>
+                    <fieldset>
+                      <legend className="text-xs font-bold text-on-surface">
+                        1. Transfiere {formatCOP(total)} a una de estas cuentas
+                      </legend>
+                      <div className="mt-2 flex flex-col gap-1.5">
+                        {BANK_ACCOUNTS.map((a) => {
+                          const sel = a.id === accountId;
+                          return (
+                            <label
+                              key={a.id}
+                              className={`flex items-center gap-3 rounded-xl border p-2.5 cursor-pointer transition-colors ${
+                                sel ? 'border-on-surface bg-surface-container-low' : 'border-border-subtle hover:border-on-surface/40'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="cuenta"
+                                value={a.id}
+                                checked={sel}
+                                onChange={() => setAccountId(a.id)}
+                                className="accent-[#111111] w-4 h-4 shrink-0"
+                              />
+                              <span className="min-w-0 flex-1 leading-tight">
+                                <span className="block text-xs font-bold text-on-surface">{a.banco}</span>
+                                <span className="block font-display text-sm font-extrabold tabular-nums text-on-surface break-all">
+                                  {a.numero}
+                                </span>
+                                <span className="block text-[11px] text-on-surface-variant">
+                                  {a.detalle}
+                                  {a.titular ? ` · ${a.titular}` : ''}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  setAccountId(a.id);
+                                  copyAccount(a.id, a.numero);
+                                }}
+                                className="shrink-0 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold text-on-surface hover:bg-surface-container-high cursor-pointer"
+                                aria-label={`Copiar ${a.banco} ${a.numero}`}
+                              >
+                                <Copy className="w-3 h-3" />
+                                {copied === a.id ? 'Copiado' : 'Copiar'}
+                              </button>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
 
                     <div>
                       <p className="text-xs font-bold text-on-surface mb-2">2. Sube el comprobante de pago</p>

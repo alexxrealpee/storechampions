@@ -109,7 +109,7 @@ export interface CartItem {
 }
 
 export type PaymentMethod =
-  | 'Transferencia Bancolombia'
+  | 'Transferencia'
   | 'Contraentrega'
   | 'PSE'
   | 'PayU'
@@ -142,6 +142,8 @@ export interface OrderRecord {
   codFee?: number;
   /** Foto del comprobante de la transferencia */
   receiptUrl?: string;
+  /** Cuenta a la que el cliente transfirió ("Nequi 3243978705") */
+  paidTo?: string;
   total: number;
   statusStep: number; // 0: Confirmado, 1: Alistamiento, 2: Despachado, 3: En camino
   estimatedDelivery: string;

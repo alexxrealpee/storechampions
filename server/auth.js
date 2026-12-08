@@ -337,6 +337,7 @@ cuentaRouter.post('/pedidos', requireUser, async (req, res, next) => {
       subtotal: int(o.subtotal),
       shippingCost: int(o.shippingCost),
       codFee: int(o.codFee) || undefined,
+      paidTo: str(o.paidTo, 80) || undefined,
       receiptUrl: /^https:\/\/[^\s"'<>]{8,300}$/.test(str(o.receiptUrl, 300)) ? str(o.receiptUrl, 300) : undefined,
       total: int(o.total),
       statusStep: 0,

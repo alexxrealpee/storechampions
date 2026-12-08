@@ -480,13 +480,15 @@ export const PRODUCTS: Product[] = [
 ];
 
 /** Los 32 departamentos de Colombia y Bogotá D.C. (para el formulario de envío) */
-/** Cuenta para pagos por transferencia */
-export const BANK_ACCOUNT = {
-  banco: 'Bancolombia',
-  titular: 'Juan Camilo Mejía',
-  tipo: 'Cuenta de ahorros',
-  numero: '75264952433',
-};
+/** Cuentas para pagos por transferencia (el cliente elige a cuál paga y sube el comprobante) */
+export type BankAccount = { id: string; banco: string; detalle: string; numero: string; titular?: string };
+export const BANK_ACCOUNTS: BankAccount[] = [
+  { id: 'bancolombia', banco: 'Bancolombia', detalle: 'Cuenta de ahorros', numero: '75264952433', titular: 'Juan Camilo Mejía' },
+  { id: 'llave-bancolombia', banco: 'Bancolombia (llave)', detalle: 'Llave', numero: '@elizabethm501', titular: 'Elizabeth Martínez' },
+  { id: 'davivienda', banco: 'Davivienda', detalle: 'Cuenta de ahorros', numero: '488445627398' },
+  { id: 'nequi', banco: 'Nequi', detalle: 'Número Nequi', numero: '3243978705' },
+  { id: 'daviplata', banco: 'Daviplata', detalle: 'Número Daviplata', numero: '3243978705' },
+];
 
 export const COLOMBIAN_DEPARTMENTS = [
   'Amazonas', 'Antioquia', 'Arauca', 'Atlántico', 'Bogotá D.C.', 'Bolívar', 'Boyacá', 'Caldas', 'Caquetá',

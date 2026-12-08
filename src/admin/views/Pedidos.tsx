@@ -109,7 +109,10 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
               <dt className="text-secondary">Correo</dt>
               <dd className="break-all">{p.cliente.email}</dd>
               <dt className="text-secondary">Pago</dt>
-              <dd>{p.paymentMethod}</dd>
+              <dd>
+                {p.paymentMethod}
+                {p.paidTo ? ` · ${p.paidTo}` : ''}
+              </dd>
               {p.receiptUrl && (
                 <>
                   <dt className="text-secondary">Comprobante</dt>
