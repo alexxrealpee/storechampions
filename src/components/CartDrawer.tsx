@@ -37,7 +37,7 @@ interface CartDrawerProps {
 
 const FREE_SHIPPING_THRESHOLD = 250000;
 const STANDARD_SHIPPING = 15000;
-/** Costo adicional cuando el cliente paga al recibir (contra entrega) */
+/** Costo adicional por cada producto (par) cuando el cliente paga al recibir (contra entrega) */
 const COD_FEE = 20000;
 const BOLD_PENDING_KEY = 'sc_bold_pendiente';
 
@@ -236,7 +236,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const subtotal = items.reduce((sum, item) => sum + priceFor(item.product, item.size, item.color) * item.quantity, 0);
   const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING;
   // El recargo de contra entrega se suma solo en el paso de pago, cuando el cliente ya eligió el método
-  const codFee = step === 'checkout' && paymentMethod === 'Contraentrega' && subtotal > 0 ? COD_FEE : 0;
+  // Contra entrega: $20.000 por cada producto (2 pares = $40.000)
+  const unidades = items.reduce((n, i) => n + i.quantity, 0);
+  const codFeeTotal = COD_FEE * unidades;
+  const codFee = step === 'checkout' && paymentMethod === 'Contraentrega' && subtotal > 0 ? codFeeTotal : 0;
   const total = subtotal + shippingCost + codFee;
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShippingProgress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
@@ -290,7 +293,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       })),
       subtotal,
       shippingCost,
-      codFee: paymentMethod === 'Contraentrega' ? COD_FEE : 0,
+      codFee: paymentMethod === 'Contraentrega' ? codFeeTotal : 0,
       receiptUrl: isTransfer ? receiptUrl : undefined,
       paidTo: isTransfer ? `${account.banco} ${account.numero}` : undefined,
       total,
@@ -734,7 +737,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           )}
                           {method === 'Contraentrega' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
-                              Pagas al recibir · +{formatCOP(COD_FEE)}
+                              Pagas al recibir · +{formatCOP(COD_FEE)} por producto
                             </span>
                           )}
                         </span>
@@ -852,7 +855,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
               {codFee > 0 && (
                 <div className="flex justify-between text-on-surface-variant">
-                  <span>Pago contra entrega</span>
+                  <span>
+                    Pago contra entrega{unidades > 1 ? ` (${unidades} × ${formatCOP(COD_FEE).replace(' COP', '')})` : ''}
+                  </span>
                   <span className="tabular-nums font-semibold text-on-surface">{formatCOP(codFee)}</span>
                 </div>
               )}
