@@ -67,7 +67,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 Pagos 100% Seguros
               </span>
               <span className="text-xs text-on-surface-variant block truncate">
-                PSE, Efecty y Contraentrega
+                Bold, transferencia y contra entrega
               </span>
             </div>
           </div>

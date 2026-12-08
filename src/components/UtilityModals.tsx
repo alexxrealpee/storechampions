@@ -490,8 +490,8 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                 Consumidor) y la Ley 1581 de 2012 de protección de datos personales en Colombia.
               </p>
               <p>
-                Todas las transacciones electrónicas mediante PSE, PayU, ePayco, Efecty y Baloto
-                operan bajo cifrado SSL y verificación bancaria directa.
+                Los pagos con tarjeta y PSE se procesan con Bold bajo cifrado SSL; las transferencias
+                se verifican con el comprobante que sube el cliente.
               </p>
             </div>
           )}

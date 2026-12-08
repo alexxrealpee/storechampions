@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, MessageCircle, PackageOpen } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
-import { AdminPedido, adminApi, useDatos } from '../api';
+import { AdminPedido, adminApi, refrescar, useDatos } from '../api';
 import { Chips, EmptyState, PageHeader, SearchBox, Spinner, btnGhost, card, fechaCorta, useToast, waLink } from '../ui';
 
 type Filtro = 'todos' | '0' | '1' | '2' | '3';
@@ -113,6 +113,17 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
                 {p.paymentMethod}
                 {p.paidTo ? ` · ${p.paidTo}` : ''}
               </dd>
+              {p.paymentMethod === 'Bold' && (
+                <>
+                  <dt className="text-secondary">Pago Bold</dt>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <span className={p.paymentStatus === 'APPROVED' ? 'font-semibold text-emerald-700' : 'font-semibold'}>
+                      {BOLD_ESTADOS[p.paymentStatus ?? ''] ?? 'Sin confirmar'}
+                    </span>
+                    {p.paymentStatus !== 'APPROVED' && <VerificarBold codigo={p.id} />}
+                  </dd>
+                </>
+              )}
               {p.receiptUrl && (
                 <>
                   <dt className="text-secondary">Comprobante</dt>
@@ -153,6 +164,42 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
         </div>
       )}
     </li>
+  );
+}
+
+const BOLD_ESTADOS: Record<string, string> = {
+  APPROVED: 'Aprobado',
+  PENDING: 'Pendiente (PSE)',
+  PROCESSING: 'Procesando',
+  PENDIENTE: 'Sin confirmar',
+  NO_TRANSACTION_FOUND: 'No pagó',
+  REJECTED: 'Rechazado',
+  FAILED: 'Falló',
+  VOIDED: 'Anulado',
+};
+
+/** Consulta a Bold el estado real del pago y actualiza el pedido */
+function VerificarBold({ codigo }: { codigo: string }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const verificar = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/bold/estado/${encodeURIComponent(codigo)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'No se pudo consultar Bold');
+      toast(`Bold: ${BOLD_ESTADOS[d.estado] ?? d.estado}`);
+      refrescar('pedidos', 'resumen');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" onClick={verificar} disabled={busy} className="rounded-full border border-black/15 px-2.5 py-0.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50 cursor-pointer">
+      {busy ? 'Consultando…' : 'Verificar en Bold'}
+    </button>
   );
 }
 

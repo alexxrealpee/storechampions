@@ -31,12 +31,15 @@ interface CartDrawerProps {
   onClearCart: () => void;
   onOrderCreated: (order: OrderRecord) => void;
   onTrackOrder: (orderId: string) => void;
+  /** Abre el carrito (al volver de pagar con Bold) */
+  onRequestOpen?: () => void;
 }
 
 const FREE_SHIPPING_THRESHOLD = 250000;
 const STANDARD_SHIPPING = 15000;
 /** Costo adicional cuando el cliente paga al recibir (contra entrega) */
 const COD_FEE = 20000;
+const BOLD_PENDING_KEY = 'sc_bold_pendiente';
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
@@ -47,6 +50,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onClearCart,
   onOrderCreated,
   onTrackOrder,
+  onRequestOpen,
 }) => {
   const { user, saveOrder } = useAccount();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
@@ -91,6 +95,114 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setReceiptBusy(false);
     }
   };
+
+  // ---------- Pago con Bold ----------
+  const isBold = paymentMethod === 'Bold';
+  const [boldBusy, setBoldBusy] = useState('');
+
+  const loadBold = () =>
+    new Promise<void>((resolve, reject) => {
+      const w = window as Window & { BoldCheckout?: unknown };
+      if (w.BoldCheckout) return resolve();
+      const src = 'https://checkout.bold.co/library/boldPaymentButton.js';
+      let el = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
+      if (!el) {
+        el = document.createElement('script');
+        el.src = src;
+        document.head.appendChild(el);
+      }
+      window.addEventListener('boldCheckoutLoaded', () => resolve(), { once: true });
+      window.addEventListener('boldCheckoutLoadFailed', () => reject(new Error('No se pudo cargar Bold')), { once: true });
+      el.addEventListener('error', () => reject(new Error('No se pudo cargar Bold')), { once: true });
+      setTimeout(() => (w.BoldCheckout ? resolve() : reject(new Error('Bold tardó demasiado en cargar'))), 15000);
+    });
+
+  const payWithBold = async (order: OrderRecord) => {
+    setBoldBusy('Preparando el pago…');
+    try {
+      const r = await fetch('/api/bold/firma', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id, items: order.items }),
+      });
+      const firma = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(firma.error || 'No se pudo preparar el pago con Bold.');
+      // El total que se cobra es el que calculó el servidor con los precios guardados
+      const pedido: OrderRecord = { ...order, total: firma.amount, paymentStatus: 'PENDIENTE' };
+      if (user) await saveOrder(pedido).catch(() => {});
+      localStorage.setItem(BOLD_PENDING_KEY, JSON.stringify(pedido));
+      setBoldBusy('Abriendo Bold…');
+      await loadBold();
+      const BoldCheckout = (window as unknown as { BoldCheckout: new (cfg: Record<string, unknown>) => { open: () => void } })
+        .BoldCheckout;
+      const checkout = new BoldCheckout({
+        orderId: firma.orderId,
+        currency: firma.currency,
+        amount: String(firma.amount),
+        apiKey: firma.apiKey,
+        integritySignature: firma.integritySignature,
+        redirectionUrl: `${window.location.origin}/`,
+        description: `Pedido ${order.id} - Store Champions`,
+      });
+      checkout.open();
+      setBoldBusy('');
+    } catch (e) {
+      setBoldBusy('');
+      setFormError((e as Error).message);
+    }
+  };
+
+  // Al volver de Bold: ?bold-order-id=…&bold-tx-status=… → se consulta el estado real del pago
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const boldId = params.get('bold-order-id');
+    if (!boldId) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    let pedido: OrderRecord | null = null;
+    try {
+      pedido = JSON.parse(localStorage.getItem(BOLD_PENDING_KEY) || 'null');
+    } catch {
+      pedido = null;
+    }
+    if (!pedido || pedido.id !== boldId) return;
+    const order = pedido;
+    onRequestOpen?.();
+    setStep('checkout');
+    setBoldBusy('Verificando tu pago con Bold…');
+    let alive = true;
+    (async () => {
+      let estado = params.get('bold-tx-status')?.toUpperCase() || '';
+      for (let intento = 0; intento < 8 && alive; intento++) {
+        try {
+          const r = await fetch(`/api/bold/estado/${encodeURIComponent(boldId)}`);
+          if (r.ok) estado = (await r.json()).estado || estado;
+        } catch {
+          /* se reintenta */
+        }
+        if (['APPROVED', 'REJECTED', 'FAILED', 'VOIDED'].includes(estado)) break;
+        await new Promise((ok) => setTimeout(ok, 2500));
+      }
+      if (!alive) return;
+      setBoldBusy('');
+      if (estado === 'APPROVED' || estado === 'PENDING' || estado === 'PROCESSING') {
+        const final = { ...order, paymentStatus: estado };
+        localStorage.removeItem(BOLD_PENDING_KEY);
+        onOrderCreated(final);
+        onClearCart();
+        setConfirmedOrder(final);
+        setStep('confirmed');
+      } else {
+        setFormError(
+          estado === 'NO_TRANSACTION_FOUND' || !estado
+            ? 'No se completó el pago con Bold. Puedes intentarlo de nuevo o elegir otro método.'
+            : 'Bold rechazó el pago. Intenta con otro medio de pago o elige transferencia.'
+        );
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const copyAccount = (id: string, numero: string) => {
     navigator.clipboard?.writeText(numero).then(() => {
@@ -187,6 +299,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           ? '24 horas hábiles'
           : '24 – 48 horas hábiles',
     };
+
+    if (isBold) {
+      void payWithBold(newOrder);
+      return;
+    }
 
     onOrderCreated(newOrder);
     if (user) saveOrder(newOrder).catch(() => {});
@@ -298,6 +415,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <span className="font-bold text-on-surface">{confirmedOrder.courier}</span>
                   </div>
                 )}
+                {confirmedOrder.paymentMethod === 'Bold' && (
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">Pago con Bold</span>
+                    <span
+                      className={`font-bold ${confirmedOrder.paymentStatus === 'APPROVED' ? 'text-badge-shipping' : 'text-on-surface'}`}
+                    >
+                      {confirmedOrder.paymentStatus === 'APPROVED' ? 'Aprobado' : 'En verificación'}
+                    </span>
+                  </div>
+                )}
                 {confirmedOrder.receiptUrl && (
                   <div className="flex justify-between">
                     <span className="text-on-surface-variant">Comprobante</span>
@@ -313,7 +440,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 )}
                 <div className="border-t border-border-subtle pt-2 mt-1 flex justify-between text-sm font-extrabold">
-                  <span>Total a pagar</span>
+                  <span>{confirmedOrder.paymentStatus === 'APPROVED' ? 'Total pagado' : 'Total a pagar'}</span>
                   <span className="tabular-nums text-primary-container">
                     {formatCOP(confirmedOrder.total)}
                   </span>
@@ -576,7 +703,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Método de Pago
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['Transferencia', 'Contraentrega', 'PSE', 'PayU', 'Efecty / Baloto'] as PaymentMethod[]).map(
+                  {(['Transferencia', 'Contraentrega', 'Bold'] as PaymentMethod[]).map(
                     (method) => (
                       <button
                         key={method}
@@ -598,6 +725,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {method === 'Transferencia' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
                               Bancolombia, Davivienda, Nequi o Daviplata · sin recargo
+                            </span>
+                          )}
+                          {method === 'Bold' && (
+                            <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
+                              Tarjeta, PSE, Nequi y más · sin recargo
                             </span>
                           )}
                           {method === 'Contraentrega' && (
@@ -766,9 +898,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <button
                 type="submit"
                 form="checkout-form"
-                className="w-full py-3 rounded-full bg-badge-new text-on-primary font-bold text-sm hover:opacity-90 cursor-pointer"
+                disabled={!!boldBusy}
+                className="w-full py-3 rounded-full bg-badge-new text-on-primary font-bold text-sm hover:opacity-90 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
-                {receiptBusy ? 'Subiendo comprobante…' : `Confirmar Pedido · ${formatCOP(total)}`}
+                {boldBusy ||
+                  (receiptBusy
+                    ? 'Subiendo comprobante…'
+                    : isBold
+                      ? `Pagar con Bold · ${formatCOP(total)}`
+                      : `Confirmar Pedido · ${formatCOP(total)}`)}
               </button>
             )}
           </div>

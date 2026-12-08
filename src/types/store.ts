@@ -111,9 +111,7 @@ export interface CartItem {
 export type PaymentMethod =
   | 'Transferencia'
   | 'Contraentrega'
-  | 'PSE'
-  | 'PayU'
-  | 'Efecty / Baloto';
+  | 'Bold';
 
 export interface OrderRecord {
   id: string;
@@ -144,6 +142,8 @@ export interface OrderRecord {
   receiptUrl?: string;
   /** Cuenta a la que el cliente transfirió ("Nequi 3243978705") */
   paidTo?: string;
+  /** Estado del pago en Bold: PENDIENTE, APPROVED, REJECTED… */
+  paymentStatus?: string;
   total: number;
   statusStep: number; // 0: Confirmado, 1: Alistamiento, 2: Despachado, 3: En camino
   estimatedDelivery: string;

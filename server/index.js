@@ -13,6 +13,7 @@ import { uploadToImgHost, ImageHostError } from './imagehost.js';
 import { optimizeImage } from './imageopt.js';
 import { cleanProduct, num } from './products.js';
 import { cachedJson, invalidate, sendCached } from './cache.js';
+import { boldRouter } from './bold.js';
 import { wooRouter } from './woo.js';
 import { adminAuthRouter, authConfigured, cuentaRouter, syncAdminFromEnv, verificarAdmin } from './auth.js';
 
@@ -30,7 +31,7 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // La importación de WooCommerce lleva su propio límite (lotes grandes con descripciones)
 // Caché: cualquier escritura invalida lo que pudo cambiar (antes y después de responder)
-const SIN_CAMBIOS = /^\/api\/(?:subir-imagen|comprobante|admin\/(?:login|logout)|cuenta\/(?:logout|password))/;
+const SIN_CAMBIOS = /^\/api\/(?:subir-imagen|comprobante|bold\/|admin\/(?:login|logout)|cuenta\/(?:logout|password))/;
 function invalidar(req) {
   const u = req.originalUrl;
   if (SIN_CAMBIOS.test(u)) return; // entrar, salir o subir fotos no cambia datos del panel ni del catálogo
@@ -53,6 +54,9 @@ app.use(express.json({ limit: '2mb' }));
 // ---------- Cuentas de clientes y administrador ----------
 app.use('/api/cuenta', cuentaRouter);
 app.use('/api/admin', adminAuthRouter);
+
+// ---------- Pagos con Bold ----------
+app.use('/api/bold', boldRouter(() => activeProducts()));
 
 // ---------- Productos ----------
 const activeFlag = (v) => (v === false || v === 0 || v === '0' ? 0 : 1);

@@ -88,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex items-center gap-6 whitespace-nowrap">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                Pagos Seguros PSE / Efecty / PayU
+                Pagos seguros Bold / Transferencia
               </span>
               <a
                 href="https://api.whatsapp.com/send?phone=573243978705&text=Hola%20Store%20Champions,%20necesito%20asesoria"
@@ -354,7 +354,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="text-secondary select-none" aria-hidden="true">·</span>
                 <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pagos PSE · Efecty · PayU</span>
+                  <span>Pagos con Bold · Transferencia</span>
                 </div>
                 <span className="text-secondary select-none" aria-hidden="true">·</span>
                 <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold tracking-wide uppercase">

@@ -520,7 +520,7 @@ export const COURIERS = [
   { name: 'Deprisa', detail: 'Aéreo y terrestre' },
 ];
 
-export const PAYMENT_GATEWAYS = ['PSE', 'PayU', 'Efecty', 'ePayco', 'Baloto'];
+export const PAYMENT_GATEWAYS = ['Bold', 'Transferencia', 'Nequi', 'Daviplata', 'Contra entrega'];
 
 export const INITIAL_ORDERS: OrderRecord[] = [
   {
@@ -530,7 +530,7 @@ export const INITIAL_ORDERS: OrderRecord[] = [
     phone: '+57 311 482 9011',
     city: 'Medellín',
     address: 'Cra 43A #14-109, El Poblado',
-    paymentMethod: 'PSE',
+    paymentMethod: 'Transferencia',
     courier: 'Servientrega',
     items: [
       {

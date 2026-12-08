@@ -654,6 +654,7 @@ export default function App() {
         onRemoveItem={handleRemoveItem}
         onClearCart={() => setCart([])}
         onOrderCreated={(newOrder) => setOrders((prev) => [newOrder, ...prev])}
+        onRequestOpen={() => setIsCartOpen(true)}
         onTrackOrder={(orderId) => setActiveModal({ type: 'tracking', initialCode: orderId })}
       />
     </div>
