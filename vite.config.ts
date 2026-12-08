@@ -4,7 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  // npm run dev:tienda → la página local usa los productos y pedidos de la tienda publicada
+  const apiUrl = process.env.API_URL || (mode === 'tienda' ? 'https://upright-springgreen-koala-65.hostingersite.com' : '');
   return {
     plugins: [
       react(),
@@ -35,8 +37,11 @@ export default defineConfig(() => {
     },
     server: {
       // En desarrollo, /api va al servidor Express (npm run server, puerto 3001).
+      // Con API_URL=https://tu-tienda… se usan los productos reales de la tienda publicada (sin base de datos local).
       proxy: {
-        '/api': `http://localhost:${process.env.API_PORT || 3001}`,
+        '/api': apiUrl
+          ? { target: apiUrl, changeOrigin: true, secure: true }
+          : `http://localhost:${process.env.API_PORT || 3001}`,
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
