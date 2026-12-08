@@ -336,6 +336,7 @@ cuentaRouter.post('/pedidos', requireUser, async (req, res, next) => {
       })),
       subtotal: int(o.subtotal),
       shippingCost: int(o.shippingCost),
+      codFee: int(o.codFee) || undefined,
       total: int(o.total),
       statusStep: 0,
       estimatedDelivery: str(o.estimatedDelivery, 60),

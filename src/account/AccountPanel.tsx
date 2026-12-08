@@ -203,6 +203,12 @@ function OrderCard({ order }: { order: OrderRecord }) {
             )}
             <dt className="text-on-surface-variant">Envío</dt>
             <dd className="text-on-surface">{order.shippingCost ? formatCOP(order.shippingCost) : 'Gratis'}</dd>
+            {!!order.codFee && (
+              <>
+                <dt className="text-on-surface-variant">Contra entrega</dt>
+                <dd className="text-on-surface">{formatCOP(order.codFee)}</dd>
+              </>
+            )}
           </dl>
           <a
             href={buildWhatsAppUrl(`Hola Store Champions, quiero saber de mi pedido ${order.id}.`)}

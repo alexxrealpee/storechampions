@@ -137,6 +137,8 @@ export interface OrderRecord {
   }[];
   subtotal: number;
   shippingCost: number;
+  /** Recargo por pago contra entrega */
+  codFee?: number;
   total: number;
   statusStep: number; // 0: Confirmado, 1: Alistamiento, 2: Despachado, 3: En camino
   estimatedDelivery: string;

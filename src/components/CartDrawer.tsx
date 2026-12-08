@@ -32,6 +32,8 @@ interface CartDrawerProps {
 
 const FREE_SHIPPING_THRESHOLD = 250000;
 const STANDARD_SHIPPING = 15000;
+/** Costo adicional cuando el cliente paga al recibir (contra entrega) */
+const COD_FEE = 20000;
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
@@ -78,7 +80,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const subtotal = items.reduce((sum, item) => sum + priceFor(item.product, item.size, item.color) * item.quantity, 0);
   const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING;
-  const total = subtotal + shippingCost;
+  // El recargo de contra entrega se suma solo en el paso de pago, cuando el cliente ya eligió el método
+  const codFee = step === 'checkout' && paymentMethod === 'Contraentrega' && subtotal > 0 ? COD_FEE : 0;
+  const total = subtotal + shippingCost + codFee;
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShippingProgress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
@@ -127,6 +131,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       })),
       subtotal,
       shippingCost,
+      codFee: paymentMethod === 'Contraentrega' ? COD_FEE : 0,
       total,
       statusStep: 0,
       estimatedDelivery: principal
@@ -237,6 +242,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex justify-between">
                     <span className="text-on-surface-variant">Transportadora</span>
                     <span className="font-bold text-on-surface">{confirmedOrder.courier}</span>
+                  </div>
+                )}
+                {!!confirmedOrder.codFee && (
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">Pago contra entrega</span>
+                    <span className="font-bold text-on-surface tabular-nums">{formatCOP(confirmedOrder.codFee)}</span>
                   </div>
                 )}
                 <div className="border-t border-border-subtle pt-2 mt-1 flex justify-between text-sm font-extrabold">
@@ -516,7 +527,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         }`}
                       >
                         <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{method}</span>
+                        <span className="min-w-0 flex flex-col leading-tight">
+                          <span className="truncate">{method}</span>
+                          {method === 'Contraentrega' && (
+                            <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
+                              Pagas al recibir · +{formatCOP(COD_FEE)}
+                            </span>
+                          )}
+                        </span>
                       </button>
                     )
                   )}
@@ -542,6 +560,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   {shippingCost === 0 ? 'GRATIS' : formatCOP(shippingCost)}
                 </span>
               </div>
+              {codFee > 0 && (
+                <div className="flex justify-between text-on-surface-variant">
+                  <span>Pago contra entrega</span>
+                  <span className="tabular-nums font-semibold text-on-surface">{formatCOP(codFee)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-base font-extrabold text-on-surface pt-1.5 border-t border-border-subtle mt-1">
                 <span>Total</span>
                 <span className="tabular-nums">{formatCOP(total)}</span>
