@@ -154,9 +154,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="text-xs line-through text-on-surface-variant tabular-nums">
                 {formatCOPShort(product.originalPrice)}
               </span>
-            ) : product.freeShipping ? (
+            ) : (
               <span className="text-[11px] font-bold text-badge-shipping">Envío Gratis</span>
-            ) : null}
+            )}
           </div>
 
           {/* Color Swatches (e.g. Oversize Tee) */}

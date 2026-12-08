@@ -39,7 +39,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 Envíos Gratis Colombia
               </span>
               <span className="text-xs text-on-surface-variant block truncate">
-                Compras superiores a $250.000 COP
+                En todos los productos
               </span>
             </div>
           </div>

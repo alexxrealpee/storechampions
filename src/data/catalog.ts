@@ -391,7 +391,7 @@ export const PRODUCTS: Product[] = [
     highlights: [
       'Comodidad superior para caminar todo el día',
       'Combinación neutra fácil de vestir',
-      'Envío gratis incluido por superar $250.000 COP',
+      'Envío gratis a toda Colombia',
     ],
   },
   {

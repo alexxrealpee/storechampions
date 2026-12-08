@@ -35,8 +35,7 @@ interface CartDrawerProps {
   onRequestOpen?: () => void;
 }
 
-const FREE_SHIPPING_THRESHOLD = 250000;
-const STANDARD_SHIPPING = 15000;
+/** El envío es gratis en todos los productos, a toda Colombia */
 /** Costo adicional por cada producto (par) cuando el cliente paga al recibir (contra entrega) */
 const COD_FEE = 20000;
 const BOLD_PENDING_KEY = 'sc_bold_pendiente';
@@ -236,7 +235,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   if (!isOpen) return null;
 
   const subtotal = items.reduce((sum, item) => sum + priceFor(item.product, item.size, item.color) * item.quantity, 0);
-  const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING;
+  const shippingCost = 0;
   // El recargo de contra entrega se suma solo en el paso de pago, cuando el cliente ya eligió el método
   // Contra entrega: $20.000 por cada producto (2 pares = $40.000)
   const unidades = items.reduce((n, i) => n + i.quantity, 0);
@@ -245,8 +244,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const boldFeeTotal = Math.round((subtotal + shippingCost) * BOLD_FEE_RATE);
   const boldFee = step === 'checkout' && paymentMethod === 'Bold' && subtotal > 0 ? boldFeeTotal : 0;
   const total = subtotal + shippingCost + codFee + boldFee;
-  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const freeShippingProgress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
   const handleClose = () => {
     if (step === 'confirmed') {
@@ -493,8 +490,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 Tu carrito está vacío
               </h3>
               <p className="text-sm text-on-surface-variant max-w-xs">
-                Agrega tus sneakers favoritos o prendas oversize. Envío gratis en compras desde{' '}
-                <strong className="text-on-surface">$250.000 COP</strong>.
+                Agrega tus sneakers favoritos o prendas oversize. Envío gratis a toda Colombia en todos los productos.
               </p>
               <button
                 type="button"
@@ -506,28 +502,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           ) : step === 'cart' ? (
             <div className="flex flex-col gap-4">
-              {/* Free shipping progress */}
-              <div className="bg-surface-container-low rounded-xl p-3.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-on-surface mb-2">
-                  <Truck className="w-4 h-4 text-badge-shipping shrink-0" />
-                  {remainingForFreeShipping === 0 ? (
-                    <span className="text-badge-shipping font-bold">
-                      ¡Tienes Envío Gratis asegurado a toda Colombia!
-                    </span>
-                  ) : (
-                    <span>
-                      Te faltan{' '}
-                      <strong className="tabular-nums">{formatCOP(remainingForFreeShipping)}</strong>{' '}
-                      para Envío Gratis
-                    </span>
-                  )}
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
-                  <div
-                    className="h-full bg-badge-shipping transition-all duration-300"
-                    style={{ width: `${freeShippingProgress}%` }}
-                  />
-                </div>
+              {/* Envío gratis en todos los productos */}
+              <div className="bg-surface-container-low rounded-xl p-3.5 flex items-center gap-2 text-xs font-bold text-badge-shipping">
+                <Truck className="w-4 h-4 shrink-0" />
+                <span>Envío gratis a toda Colombia en todos los productos</span>
               </div>
 
               {/* Cart Items */}

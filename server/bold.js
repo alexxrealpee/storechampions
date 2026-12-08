@@ -18,8 +18,7 @@ const SECRET = () => (process.env.BOLD_SECRET_KEY || '').trim();
 export const boldConfigured = () => !!API_KEY() && !!SECRET();
 
 // Mismas reglas que el carrito
-const FREE_SHIPPING_THRESHOLD = 250000;
-const STANDARD_SHIPPING = 15000;
+// El envío es gratis en todos los productos
 // Costo adicional por pagar con Bold: 13 % sobre el total de la compra (productos + envío)
 export const BOLD_FEE_RATE = 0.13;
 
@@ -57,7 +56,7 @@ export function boldRouter(getProducts) {
         if (!p) return res.status(409).json({ error: 'Un producto del carrito ya no está disponible. Revisa tu carrito.' });
         subtotal += priceFor(p, String(i?.size || ''), i?.color ? String(i.color) : undefined) * qty;
       }
-      const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING;
+      const shipping = 0;
       const base = Math.round(subtotal + shipping);
       const boldFee = Math.round(base * BOLD_FEE_RATE);
       const amount = base + boldFee;

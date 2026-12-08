@@ -54,7 +54,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
 }) => {
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [onlyFreeShipping, setOnlyFreeShipping] = useState(false);
   const [onlyGamaAlta, setOnlyGamaAlta] = useState(false);
   const [onlyDiscounted, setOnlyDiscounted] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -91,7 +90,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       const matchPrice = p.price <= maxPrice;
       const matchStyle = !selectedStyle || Boolean(p.styleTags?.includes(selectedStyle));
       const matchSize = !selectedSize || p.sizes.includes(selectedSize);
-      const matchShipping = !onlyFreeShipping || Boolean(p.freeShipping);
       const matchGamaAlta = !onlyGamaAlta || p.qualityTier === 'Gama Alta 1.1';
       const matchDiscount = !onlyDiscounted || Boolean(p.discountPercent);
       const matchSearch =
@@ -107,7 +105,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
         matchPrice &&
         matchStyle &&
         matchSize &&
-        matchShipping &&
         matchGamaAlta &&
         matchDiscount &&
         matchSearch
@@ -126,7 +123,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
     maxPrice,
     selectedStyle,
     selectedSize,
-    onlyFreeShipping,
     onlyGamaAlta,
     onlyDiscounted,
     searchQuery,
@@ -160,14 +156,12 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
     (selectedStyle ? 1 : 0) +
     (selectedSize ? 1 : 0) +
     (maxPrice < 400000 ? 1 : 0) +
-    (onlyFreeShipping ? 1 : 0) +
     (onlyGamaAlta ? 1 : 0) +
     (onlyDiscounted ? 1 : 0);
 
   const resetAll = () => {
     setSelectedStyle(null);
     setSelectedSize(null);
-    setOnlyFreeShipping(false);
     setOnlyGamaAlta(false);
     setOnlyDiscounted(false);
     onResetGlobalFilters();
@@ -368,15 +362,6 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
         <label className="flex items-center gap-2 text-xs cursor-pointer">
           <input
             type="checkbox"
-            checked={onlyFreeShipping}
-            onChange={(e) => setOnlyFreeShipping(e.target.checked)}
-            className="rounded border-border-subtle accent-[#111111] cursor-pointer"
-          />
-          <span>Solo Envío Gratis</span>
-        </label>
-        <label className="flex items-center gap-2 text-xs cursor-pointer">
-          <input
-            type="checkbox"
             checked={onlyGamaAlta}
             onChange={(e) => setOnlyGamaAlta(e.target.checked)}
             className="rounded border-border-subtle accent-[#111111] cursor-pointer"
@@ -438,21 +423,10 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
                 Envío Gratis a Toda Colombia
               </h3>
               <p className="text-xs text-neutral-300">
-                En referencias seleccionadas y pedidos superiores a $250.000 COP.
+                En todos los productos, a cualquier ciudad del país.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOnlyFreeShipping((prev) => !prev)}
-              className={`px-5 py-2.5 rounded-lg text-xs font-extrabold uppercase tracking-wide transition-colors shrink-0 cursor-pointer ${
-                onlyFreeShipping
-                  ? 'bg-primary-container text-white'
-                  : 'bg-white hover:bg-neutral-100 text-[#111111]'
-              }`}
-            >
-              {onlyFreeShipping ? 'Viendo Envío Gratis ✓' : 'Ver Selección'}
-            </button>
           </div>
 
           {/* Mobile Filter Trigger + Sort Bar */}
