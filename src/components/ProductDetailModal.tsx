@@ -340,7 +340,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   type="button"
                   onClick={handleBuyNow}
                   disabled={soldOut || !ready}
-                  className="flex-1 bg-primary-container text-on-primary py-3 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex-1 bg-[#111111] text-white py-3 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 hover:bg-black transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart className="w-4 h-4" />
                   <span>
@@ -371,7 +371,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   href={buildWhatsAppUrl(whatsappText, WHATSAPP_VENTAS)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-11 py-2.5 px-3 rounded-full bg-[#25D366] hover:bg-[#1fb857] text-[#0b2e17] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight"
+                  className="min-h-11 py-2.5 px-3 rounded-full bg-primary-container hover:opacity-90 text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" />
                   <span>Comprar por WhatsApp</span>
@@ -380,9 +380,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   href={buildWhatsAppUrl(mayoristaText, WHATSAPP_MAYORISTA)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-11 py-2.5 px-3 rounded-full border border-[#25D366] bg-surface-card hover:bg-[#25D366]/10 text-on-surface text-xs font-bold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight"
+                  className="min-h-11 py-2.5 px-3 rounded-full border-2 border-primary-container bg-surface-card hover:bg-primary-container/10 text-primary-container text-xs font-bold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight"
                 >
-                  <Package className="w-4 h-4 shrink-0 text-[#1a9e4b]" />
+                  <Package className="w-4 h-4 shrink-0" />
                   <span>Comprar al por mayor</span>
                 </a>
               </div>
