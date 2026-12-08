@@ -90,6 +90,12 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
               <dt className="text-secondary">Entregar a</dt>
               <dd className="font-semibold">{nombre}</dd>
+              {p.document && (
+                <>
+                  <dt className="text-secondary">Documento</dt>
+                  <dd className="tabular-nums">{p.document}</dd>
+                </>
+              )}
               <dt className="text-secondary">Dirección</dt>
               <dd>{p.address}, {p.city}</dd>
               <dt className="text-secondary">Teléfono</dt>
@@ -145,7 +151,7 @@ export function Pedidos() {
     return (pedidos ?? []).filter((p) => {
       if (filtro !== 'todos' && String(p.statusStep ?? 0) !== filtro) return false;
       if (!t) return true;
-      return [p.id, p.customerName, p.cliente.nombre, p.cliente.email, p.city, p.phone].some((v) => v?.toLowerCase().includes(t));
+      return [p.id, p.customerName, p.cliente.nombre, p.cliente.email, p.city, p.phone, p.document].some((v) => v?.toLowerCase().includes(t));
     });
   }, [pedidos, filtro, q]);
 

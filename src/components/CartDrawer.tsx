@@ -45,8 +45,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const { user, saveOrder } = useAccount();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [documentId, setDocumentId] = useState('');
   const [phone, setPhone] = useState('');
   const [department, setDepartment] = useState('');
   const [cityName, setCityName] = useState('');
@@ -58,12 +58,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   // Si el cliente inició sesión, llena el formulario con sus datos guardados
   useEffect(() => {
     if (!user) return;
-    if (user.nombre && user.rol !== 'admin') {
-      // "Laura Gómez Pérez" → nombre "Laura", apellidos "Gómez Pérez"
-      const [first, ...rest] = user.nombre.trim().split(/\s+/);
-      setFirstName((v) => v || first);
-      setLastName((v) => v || rest.join(' '));
-    }
+    if (user.nombre && user.rol !== 'admin') setCustomerName((v) => v || user.nombre);
     if (user.telefono) setPhone((v) => v || user.telefono);
     if (user.ciudad) {
       // Se guarda como "Ipiales, Nariño"
@@ -97,12 +92,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const handleConfirmOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firstName.trim() || !lastName.trim() || !phone.trim() || !department || !cityName.trim() || !address.trim()) {
-      setFormError('Por favor completa nombre, apellidos, WhatsApp, departamento, ciudad y dirección de entrega.');
+    const doc = documentId.replace(/[^\dA-Za-z]/g, '');
+    if (!customerName.trim() || !doc || !phone.trim() || !department || !cityName.trim() || !address.trim()) {
+      setFormError('Por favor completa nombre, documento, WhatsApp, departamento, ciudad y dirección de entrega.');
+      return;
+    }
+    if (doc.length < 5) {
+      setFormError('Revisa el número de documento: parece incompleto.');
       return;
     }
     setFormError('');
-    const customerName = `${firstName.trim()} ${lastName.trim()}`;
     const ciudad = cityName.trim().replace(/\s+/g, ' ');
     const city = ciudad.toLowerCase() === department.toLowerCase() ? ciudad : `${ciudad}, ${department}`;
     const principal = /^(bogot[aá]|medell[ií]n)/i.test(ciudad) || department === 'Bogotá D.C.';
@@ -110,7 +109,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     const newOrder: OrderRecord = {
       id: generateOrderCode(),
       createdAt: 'Hoy · Recién confirmado',
-      customerName,
+      customerName: customerName.trim().replace(/\s+/g, ' '),
+      document: doc,
       phone: phone.trim(),
       city,
       department,
@@ -393,37 +393,37 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="co-nombre" className="block text-xs font-bold text-on-surface mb-1">
-                    Nombre
-                  </label>
-                  <input
-                    id="co-nombre"
-                    type="text"
-                    required
-                    autoComplete="given-name"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Ej. Laura"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="co-apellidos" className="block text-xs font-bold text-on-surface mb-1">
-                    Apellidos
-                  </label>
-                  <input
-                    id="co-apellidos"
-                    type="text"
-                    required
-                    autoComplete="family-name"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Ej. Gómez Pérez"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
-                  />
-                </div>
+              <div>
+                <label htmlFor="co-nombre" className="block text-xs font-bold text-on-surface mb-1">
+                  Nombre y apellidos
+                </label>
+                <input
+                  id="co-nombre"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Ej. Laura Gómez Pérez"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="co-documento" className="block text-xs font-bold text-on-surface mb-1">
+                  Cédula o número de documento
+                </label>
+                <input
+                  id="co-documento"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  maxLength={20}
+                  value={documentId}
+                  onChange={(e) => setDocumentId(e.target.value)}
+                  placeholder="Ej. 1085123456"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                />
               </div>
 
               <div>

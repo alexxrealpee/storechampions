@@ -319,6 +319,7 @@ cuentaRouter.post('/pedidos', requireUser, async (req, res, next) => {
       id,
       createdAt: new Date().toISOString(),
       customerName: str(o.customerName, 120),
+      document: str(o.document, 20).replace(/[^\dA-Za-z]/g, '') || undefined,
       phone: str(o.phone, 30),
       city: str(o.city, 120),
       department: str(o.department, 60) || undefined,
