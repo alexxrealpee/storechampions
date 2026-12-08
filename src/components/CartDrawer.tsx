@@ -13,7 +13,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { COLOMBIAN_DEPARTMENTS, COURIERS } from '../data/catalog';
+import { COLOMBIAN_DEPARTMENTS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
 import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
@@ -52,7 +52,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [cityName, setCityName] = useState('');
   const [address, setAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Contraentrega');
-  const [courier, setCourier] = useState('Servientrega');
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
 
@@ -117,7 +116,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       department,
       address: address.trim(),
       paymentMethod,
-      courier,
+      courier: '', // la tienda elige la transportadora al despachar
       items: items.map((i) => ({
         productId: i.product.id,
         name: i.product.name,
@@ -234,10 +233,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className="text-on-surface-variant">Método de pago</span>
                   <span className="font-bold text-on-surface">{confirmedOrder.paymentMethod}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-on-surface-variant">Transportadora</span>
-                  <span className="font-bold text-on-surface">{confirmedOrder.courier}</span>
-                </div>
+                {confirmedOrder.courier && (
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">Transportadora</span>
+                    <span className="font-bold text-on-surface">{confirmedOrder.courier}</span>
+                  </div>
+                )}
                 <div className="border-t border-border-subtle pt-2 mt-1 flex justify-between text-sm font-extrabold">
                   <span>Total a pagar</span>
                   <span className="tabular-nums text-primary-container">
@@ -480,25 +481,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     placeholder="Ej. Ipiales"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
                   />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1">
-                    Transportadora
-                  </label>
-                  <select
-                    value={courier}
-                    onChange={(e) => setCourier(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
-                  >
-                    {COURIERS.map((c) => (
-                      <option key={c.name} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
 

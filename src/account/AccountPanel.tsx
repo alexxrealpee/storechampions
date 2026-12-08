@@ -195,8 +195,12 @@ function OrderCard({ order }: { order: OrderRecord }) {
             <dd className="text-on-surface">{order.address}, {order.city}</dd>
             <dt className="text-on-surface-variant">Pago</dt>
             <dd className="text-on-surface">{order.paymentMethod}</dd>
-            <dt className="text-on-surface-variant">Transportadora</dt>
-            <dd className="text-on-surface">{order.courier}</dd>
+            {order.courier && (
+              <>
+                <dt className="text-on-surface-variant">Transportadora</dt>
+                <dd className="text-on-surface">{order.courier}</dd>
+              </>
+            )}
             <dt className="text-on-surface-variant">Envío</dt>
             <dd className="text-on-surface">{order.shippingCost ? formatCOP(order.shippingCost) : 'Gratis'}</dd>
           </dl>

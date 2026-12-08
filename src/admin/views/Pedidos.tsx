@@ -98,8 +98,12 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
               <dd className="break-all">{p.cliente.email}</dd>
               <dt className="text-secondary">Pago</dt>
               <dd>{p.paymentMethod}</dd>
-              <dt className="text-secondary">Envío por</dt>
-              <dd>{p.courier}</dd>
+              {p.courier && (
+                <>
+                  <dt className="text-secondary">Envío por</dt>
+                  <dd>{p.courier}</dd>
+                </>
+              )}
             </dl>
             <div>
               <p className="mb-1.5 text-[13px] font-semibold">Estado (el cliente lo ve en su cuenta)</p>

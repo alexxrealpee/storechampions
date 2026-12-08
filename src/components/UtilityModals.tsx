@@ -195,7 +195,8 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-subtle">
                     <div>
                       <span className="text-xs font-mono text-on-surface-variant">
-                        {foundOrder.id} · {foundOrder.courier}
+                        {foundOrder.id}
+                        {foundOrder.courier ? ` · ${foundOrder.courier}` : ''}
                       </span>
                       <h4 className="font-display font-bold text-base text-on-surface">
                         Destino: {foundOrder.city}
