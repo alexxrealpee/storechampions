@@ -5,6 +5,7 @@ import {
   CreditCard,
   MessageCircle,
   Minus,
+  Package,
   PackageCheck,
   Plus,
   ShoppingBag,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { COLOMBIAN_CITIES, COURIERS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
-import { buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
+import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 import { useAccount } from '../account/AccountContext';
 
@@ -129,6 +130,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     : `Hola Store Champions! Quiero confirmar mi carrito por WhatsApp: ${items
         .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
         .join(', ')} (Total ${formatCOP(total)}).`;
+  const mayoristaSummary = `Hola Store Champions! Quiero comprar al por mayor: ${items
+    .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
+    .join(', ')}. ¿Qué precios y cantidades mínimas manejan?`;
 
   return (
     <div
@@ -234,7 +238,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Rastrear mi Pedido ({confirmedOrder.id})
                 </button>
                 <a
-                  href={buildWhatsAppUrl(whatsappSummary)}
+                  href={buildWhatsAppUrl(whatsappSummary, WHATSAPP_VENTAS)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-3 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-bold text-sm flex items-center justify-center gap-2"
@@ -500,20 +504,32 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep('checkout')}
-                  className="w-full py-3 rounded-full bg-primary-container text-on-primary font-bold text-sm flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+                  className="w-full py-3 rounded-full bg-[#111111] text-white font-bold text-sm flex items-center justify-center gap-2 hover:bg-black transition-colors cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Finalizar Compra ({formatCOP(total)})</span>
                 </button>
-                <a
-                  href={buildWhatsAppUrl(whatsappSummary)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 rounded-full bg-surface-card border border-border-subtle text-on-surface font-bold text-xs flex items-center justify-center gap-2 hover:bg-surface-container"
-                >
-                  <MessageCircle className="w-4 h-4 text-badge-shipping" />
-                  <span>Pedir por WhatsApp Directo</span>
-                </a>
+                {/* Dos líneas de WhatsApp: compra (321 729 9890) y por mayor (324 397 8705) */}
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href={buildWhatsAppUrl(whatsappSummary, WHATSAPP_VENTAS)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-11 py-2.5 px-3 rounded-full bg-primary-container hover:opacity-90 text-on-primary font-bold text-xs flex items-center justify-center gap-1.5 text-center leading-tight transition-opacity"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>Comprar por WhatsApp</span>
+                  </a>
+                  <a
+                    href={buildWhatsAppUrl(mayoristaSummary, WHATSAPP_MAYORISTA)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-11 py-2.5 px-3 rounded-full border-2 border-primary-container bg-surface-card hover:bg-primary-container/10 text-primary-container font-bold text-xs flex items-center justify-center gap-1.5 text-center leading-tight transition-colors"
+                  >
+                    <Package className="w-4 h-4 shrink-0" />
+                    <span>Comprar al por mayor</span>
+                  </a>
+                </div>
               </div>
             ) : (
               <button
