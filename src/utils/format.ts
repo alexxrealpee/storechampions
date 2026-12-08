@@ -14,6 +14,11 @@ export function formatCOPShort(amount: number): string {
   return `$${formatted}`;
 }
 
+/** WhatsApp para comprar un producto (al detal) */
+export const WHATSAPP_VENTAS = '573217299890';
+/** WhatsApp para compras al por mayor */
+export const WHATSAPP_MAYORISTA = '573243978705';
+
 export function buildWhatsAppUrl(message: string, phone = '573243978705'): string {
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
 }

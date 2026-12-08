@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Heart,
   MessageCircle,
+  Package,
   Ruler,
   ShieldCheck,
   ShoppingCart,
@@ -11,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Product } from '../types/store';
-import { buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
+import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, formatCOPShort, isSizeAvailable, variantFor, altFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 import { SizeGuide, defaultLine, isShoeSizes } from './SizeGuide';
 import { hasDetail, loadProductDetail, peekDetail } from '../data/catalogStore';
@@ -89,6 +90,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const whatsappText = `Hola Store Champions! Quiero pedir: ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}, Talla ${selectedSize}${
     selectedColor ? `, Color ${selectedColor}` : ''
   } por ${formatCOP(unitPrice)}.`;
+  const mayoristaText = `Hola Store Champions! Quiero comprar al por mayor: ${product.name}${
+    product.sku ? ` (SKU: ${product.sku})` : ''
+  }. ¿Qué precios y cantidades mínimas manejan?`;
 
   return (
     <div
@@ -361,15 +365,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </button>
               </div>
 
-              <a
-                href={buildWhatsAppUrl(whatsappText)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
-              >
-                <MessageCircle className="w-4 h-4 text-badge-shipping" />
-                <span>Pedir directo por WhatsApp</span>
-              </a>
+              {/* Dos líneas de WhatsApp: compra del producto y compras al por mayor */}
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={buildWhatsAppUrl(whatsappText, WHATSAPP_VENTAS)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-11 py-2.5 px-3 rounded-full bg-[#25D366] hover:bg-[#1fb857] text-[#0b2e17] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Comprar por WhatsApp</span>
+                </a>
+                <a
+                  href={buildWhatsAppUrl(mayoristaText, WHATSAPP_MAYORISTA)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-11 py-2.5 px-3 rounded-full border border-[#25D366] bg-surface-card hover:bg-[#25D366]/10 text-on-surface text-xs font-bold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight"
+                >
+                  <Package className="w-4 h-4 shrink-0 text-[#1a9e4b]" />
+                  <span>Comprar al por mayor</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
