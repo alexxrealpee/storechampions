@@ -119,7 +119,9 @@ export interface OrderRecord {
   createdAt: string;
   customerName: string;
   phone: string;
+  /** Ciudad y departamento juntos ("Ipiales, Nariño") para mostrarlos tal cual */
   city: string;
+  department?: string;
   address: string;
   paymentMethod: PaymentMethod;
   courier: string;

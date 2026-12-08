@@ -13,7 +13,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { COLOMBIAN_CITIES, COURIERS } from '../data/catalog';
+import { COLOMBIAN_DEPARTMENTS, COURIERS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
 import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
@@ -45,9 +45,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const { user, saveOrder } = useAccount();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
-  const [customerName, setCustomerName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('Bogotá D.C.');
+  const [department, setDepartment] = useState('');
+  const [cityName, setCityName] = useState('');
   const [address, setAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Contraentrega');
   const [courier, setCourier] = useState('Servientrega');
@@ -57,9 +59,24 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   // Si el cliente inició sesión, llena el formulario con sus datos guardados
   useEffect(() => {
     if (!user) return;
-    if (user.nombre) setCustomerName((v) => v || user.nombre);
+    if (user.nombre && user.rol !== 'admin') {
+      // "Laura Gómez Pérez" → nombre "Laura", apellidos "Gómez Pérez"
+      const [first, ...rest] = user.nombre.trim().split(/\s+/);
+      setFirstName((v) => v || first);
+      setLastName((v) => v || rest.join(' '));
+    }
     if (user.telefono) setPhone((v) => v || user.telefono);
-    if (user.ciudad && COLOMBIAN_CITIES.includes(user.ciudad)) setCity(user.ciudad);
+    if (user.ciudad) {
+      // Se guarda como "Ipiales, Nariño"
+      const parts = user.ciudad.split(',').map((x) => x.trim());
+      const dep = parts.length > 1 ? parts[parts.length - 1] : '';
+      if (COLOMBIAN_DEPARTMENTS.includes(dep)) {
+        setDepartment((v) => v || dep);
+        setCityName((v) => v || parts.slice(0, -1).join(', '));
+      } else if (COLOMBIAN_DEPARTMENTS.includes(user.ciudad)) {
+        setDepartment((v) => v || user.ciudad!);
+      } else setCityName((v) => v || user.ciudad!);
+    }
     if (user.direccion) setAddress((v) => v || user.direccion);
   }, [user]);
 
@@ -81,18 +98,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const handleConfirmOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerName.trim() || !phone.trim() || !address.trim()) {
-      setFormError('Por favor completa nombre, WhatsApp y dirección de entrega.');
+    if (!firstName.trim() || !lastName.trim() || !phone.trim() || !department || !cityName.trim() || !address.trim()) {
+      setFormError('Por favor completa nombre, apellidos, WhatsApp, departamento, ciudad y dirección de entrega.');
       return;
     }
     setFormError('');
+    const customerName = `${firstName.trim()} ${lastName.trim()}`;
+    const ciudad = cityName.trim().replace(/\s+/g, ' ');
+    const city = ciudad.toLowerCase() === department.toLowerCase() ? ciudad : `${ciudad}, ${department}`;
+    const principal = /^(bogot[aá]|medell[ií]n)/i.test(ciudad) || department === 'Bogotá D.C.';
 
     const newOrder: OrderRecord = {
       id: generateOrderCode(),
       createdAt: 'Hoy · Recién confirmado',
-      customerName: customerName.trim(),
+      customerName,
       phone: phone.trim(),
       city,
+      department,
       address: address.trim(),
       paymentMethod,
       courier,
@@ -108,8 +130,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       shippingCost,
       total,
       statusStep: 0,
-      estimatedDelivery:
-        city === 'Bogotá D.C.' || city === 'Medellín'
+      estimatedDelivery: principal
           ? '24 horas hábiles'
           : '24 – 48 horas hábiles',
     };
@@ -371,18 +392,37 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-on-surface mb-1">
-                  Nombre completo
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Ej. Laura Gómez"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="co-nombre" className="block text-xs font-bold text-on-surface mb-1">
+                    Nombre
+                  </label>
+                  <input
+                    id="co-nombre"
+                    type="text"
+                    required
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Ej. Laura"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="co-apellidos" className="block text-xs font-bold text-on-surface mb-1">
+                    Apellidos
+                  </label>
+                  <input
+                    id="co-apellidos"
+                    type="text"
+                    required
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Ej. Gómez Pérez"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                  />
+                </div>
               </div>
 
               <div>
@@ -401,22 +441,49 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1">
-                    Ciudad / Destino
+                  <label htmlFor="co-depto" className="block text-xs font-bold text-on-surface mb-1">
+                    Departamento
                   </label>
                   <select
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                    id="co-depto"
+                    required
+                    value={department}
+                    onChange={(e) => {
+                      setDepartment(e.target.value);
+                      if (e.target.value === 'Bogotá D.C.' && !cityName.trim()) setCityName('Bogotá');
+                    }}
+                    className={`w-full px-3 py-2.5 rounded-xl bg-surface-container text-sm focus:outline-2 focus:outline-on-surface ${
+                      department ? 'text-on-surface' : 'text-on-surface-variant'
+                    }`}
                   >
-                    {COLOMBIAN_CITIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
+                    <option value="" disabled>
+                      Selecciona tu departamento
+                    </option>
+                    {COLOMBIAN_DEPARTMENTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
                       </option>
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label htmlFor="co-ciudad" className="block text-xs font-bold text-on-surface mb-1">
+                    Ciudad o municipio
+                  </label>
+                  <input
+                    id="co-ciudad"
+                    type="text"
+                    required
+                    autoComplete="address-level2"
+                    value={cityName}
+                    onChange={(e) => setCityName(e.target.value)}
+                    placeholder="Ej. Ipiales"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-sm text-on-surface focus:outline-2 focus:outline-on-surface"
+                  />
+                </div>
+              </div>
 
+              <div className="grid grid-cols-1 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-on-surface mb-1">
                     Transportadora
