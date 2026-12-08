@@ -41,6 +41,10 @@ const COD_FEE = 20000;
 const BOLD_PENDING_KEY = 'sc_bold_pendiente';
 /** Costo adicional por pagar con Bold: 13 % del total (productos + envío). El servidor cobra lo mismo. */
 const BOLD_FEE_RATE = 0.13;
+/** Separar producto: abono fijo y plazo para pagar el resto. Si no paga en el plazo, pierde el abono. */
+const SEPARADO_ABONO = 50000;
+const SEPARADO_MESES = 1;
+const fechaLarga = (d: Date) => d.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
@@ -70,7 +74,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [copied, setCopied] = useState('');
   const [accountId, setAccountId] = useState(BANK_ACCOUNTS[0].id);
   const account = BANK_ACCOUNTS.find((a) => a.id === accountId) ?? BANK_ACCOUNTS[0];
-  const isTransfer = paymentMethod === 'Transferencia';
+  const isSeparado = paymentMethod === 'Separado';
+  // Transferencia y Separado se pagan igual: a una de las cuentas, subiendo el comprobante
+  const isTransfer = paymentMethod === 'Transferencia' || isSeparado;
+  const [aceptaSeparado, setAceptaSeparado] = useState(false);
+  const separadoHasta = (() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + SEPARADO_MESES);
+    return d;
+  })();
 
   const uploadReceipt = async (file?: File) => {
     if (!file) return;
@@ -244,6 +256,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const boldFeeTotal = Math.round((subtotal + shippingCost) * BOLD_FEE_RATE);
   const boldFee = step === 'checkout' && paymentMethod === 'Bold' && subtotal > 0 ? boldFeeTotal : 0;
   const total = subtotal + shippingCost + codFee + boldFee;
+  const abono = Math.min(SEPARADO_ABONO, total);
 
   const handleClose = () => {
     if (step === 'confirmed') {
@@ -258,6 +271,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     const doc = documentId.replace(/[^\dA-Za-z]/g, '');
     if (!customerName.trim() || !doc || !phone.trim() || !department || !cityName.trim() || !address.trim()) {
       setFormError('Por favor completa nombre, documento, WhatsApp, departamento, ciudad y dirección de entrega.');
+      return;
+    }
+    if (isSeparado && !aceptaSeparado) {
+      setFormError('Para separar debes aceptar las condiciones: si no pagas el saldo en un mes, pierdes el abono.');
       return;
     }
     if (isTransfer && !receiptUrl) {
@@ -298,6 +315,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       boldFee: paymentMethod === 'Bold' ? boldFeeTotal : 0,
       receiptUrl: isTransfer ? receiptUrl : undefined,
       paidTo: isTransfer ? `${account.banco} ${account.numero}` : undefined,
+      deposit: isSeparado ? abono : undefined,
+      balance: isSeparado ? total - abono : undefined,
+      reservedUntil: isSeparado ? separadoHasta.toISOString().slice(0, 10) : undefined,
       total,
       statusStep: 0,
       estimatedDelivery: principal
@@ -324,7 +344,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         confirmedOrder.total
       )}. Productos: ${confirmedOrder.items
         .map((i) => `${i.quantity}x ${i.name} Talla ${i.size}`)
-        .join(', ')}.${confirmedOrder.receiptUrl ? ` Comprobante de pago: ${confirmedOrder.receiptUrl}` : ''}`
+        .join(', ')}.${
+        confirmedOrder.paymentMethod === 'Separado'
+          ? ` Separado: abono ${formatCOP(confirmedOrder.deposit ?? 0)}, saldo ${formatCOP(confirmedOrder.balance ?? 0)} hasta el ${confirmedOrder.reservedUntil}.`
+          : ''
+      }${confirmedOrder.receiptUrl ? ` Comprobante de pago: ${confirmedOrder.receiptUrl}` : ''}`
     : `Hola Store Champions! Quiero confirmar mi carrito por WhatsApp: ${items
         .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
         .join(', ')} (Total ${formatCOP(total)}).`;
@@ -390,10 +414,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <h3 className="font-display text-xl font-extrabold text-on-surface">
                   Guía #{confirmedOrder.id}
                 </h3>
-                <p className="text-xs text-on-surface-variant">
-                  Entrega estimada en {confirmedOrder.city}:{' '}
-                  <strong className="text-on-surface">{confirmedOrder.estimatedDelivery}</strong>
-                </p>
+                {confirmedOrder.paymentMethod === 'Separado' ? (
+                  <p className="text-xs text-on-surface-variant">
+                    Productos separados. Los enviamos a {confirmedOrder.city} cuando pagues el saldo.
+                  </p>
+                ) : (
+                  <p className="text-xs text-on-surface-variant">
+                    Entrega estimada en {confirmedOrder.city}:{' '}
+                    <strong className="text-on-surface">{confirmedOrder.estimatedDelivery}</strong>
+                  </p>
+                )}
               </div>
 
               <div className="rounded-2xl border border-border-subtle p-4 flex flex-col gap-2 text-xs">
@@ -438,6 +468,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </a>
                   </div>
                 )}
+                {confirmedOrder.paymentMethod === 'Separado' && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-on-surface-variant">Abono pagado</span>
+                      <span className="font-bold text-on-surface tabular-nums">{formatCOP(confirmedOrder.deposit ?? 0)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-on-surface-variant">Saldo pendiente</span>
+                      <span className="font-bold text-on-surface tabular-nums">{formatCOP(confirmedOrder.balance ?? 0)}</span>
+                    </div>
+                    {confirmedOrder.reservedUntil && (
+                      <div className="flex justify-between">
+                        <span className="text-on-surface-variant">Separado hasta</span>
+                        <span className="font-bold text-on-surface">
+                          {fechaLarga(new Date(`${confirmedOrder.reservedUntil}T12:00:00`))}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
                 {!!confirmedOrder.boldFee && (
                   <div className="flex justify-between">
                     <span className="text-on-surface-variant">Pago con Bold (13%)</span>
@@ -451,7 +501,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 )}
                 <div className="border-t border-border-subtle pt-2 mt-1 flex justify-between text-sm font-extrabold">
-                  <span>{confirmedOrder.paymentStatus === 'APPROVED' ? 'Total pagado' : 'Total a pagar'}</span>
+                  <span>
+                    {confirmedOrder.paymentStatus === 'APPROVED'
+                      ? 'Total pagado'
+                      : confirmedOrder.paymentMethod === 'Separado'
+                        ? 'Valor total'
+                        : 'Total a pagar'}
+                  </span>
                   <span className="tabular-nums text-primary-container">
                     {formatCOP(confirmedOrder.total)}
                   </span>
@@ -695,13 +751,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Método de Pago
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['Transferencia', 'Contraentrega', 'Bold'] as PaymentMethod[]).map(
+                  {(['Transferencia', 'Contraentrega', 'Bold', 'Separado'] as PaymentMethod[]).map(
                     (method) => (
                       <button
                         key={method}
                         type="button"
                         onClick={() => setPaymentMethod(method)}
-                        className={`${method === 'Transferencia' ? 'col-span-2 ' : ''}p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
+                        className={`${method === 'Transferencia' || method === 'Separado' ? 'col-span-2 ' : ''}p-2.5 rounded-xl text-xs font-bold border text-left flex items-center gap-2 cursor-pointer transition-colors ${
                           paymentMethod === method
                             ? 'bg-badge-new text-on-primary border-badge-new'
                             : 'bg-surface-container-low text-on-surface border-border-subtle hover:bg-surface-container'
@@ -713,10 +769,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <CreditCard className="w-3.5 h-3.5 shrink-0" />
                         )}
                         <span className="min-w-0 flex flex-col leading-tight">
-                          <span className="truncate">{method}</span>
+                          <span className="truncate">{method === 'Separado' ? 'Separar producto' : method}</span>
                           {method === 'Transferencia' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
                               Bancolombia, Davivienda, Nequi o Daviplata · sin recargo
+                            </span>
+                          )}
+                          {method === 'Separado' && (
+                            <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
+                              Abona {formatCOP(SEPARADO_ABONO).replace(' COP', '')} · 1 mes para pagar
                             </span>
                           )}
                           {method === 'Bold' && (
@@ -735,11 +796,40 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   )}
                 </div>
 
+                {isSeparado && (
+                  <div className="mt-3 rounded-2xl border border-primary-container/40 bg-primary-container/5 p-4 flex flex-col gap-2 text-xs">
+                    <p className="font-bold text-on-surface">Separa tus productos por 1 mes</p>
+                    <dl className="grid grid-cols-[1fr_auto] gap-y-1">
+                      <dt className="text-on-surface-variant">Abono hoy</dt>
+                      <dd className="font-bold tabular-nums text-on-surface">{formatCOP(abono)}</dd>
+                      <dt className="text-on-surface-variant">Saldo pendiente</dt>
+                      <dd className="font-bold tabular-nums text-on-surface">{formatCOP(total - abono)}</dd>
+                      <dt className="text-on-surface-variant">Paga el saldo antes del</dt>
+                      <dd className="font-bold text-on-surface">{fechaLarga(separadoHasta)}</dd>
+                    </dl>
+                    <p className="text-on-surface-variant leading-relaxed">
+                      Si no completas el pago dentro del mes, <strong className="text-primary-container">pierdes el abono</strong> y
+                      los productos vuelven a la venta. Te enviamos el pedido cuando pagues el saldo.
+                    </p>
+                    <label className="flex items-start gap-2 pt-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={aceptaSeparado}
+                        onChange={(e) => setAceptaSeparado(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 shrink-0 accent-[#111111]"
+                      />
+                      <span className="font-semibold text-on-surface">
+                        Acepto: si no pago el saldo en un mes, pierdo el abono de {formatCOP(abono)}.
+                      </span>
+                    </label>
+                  </div>
+                )}
+
                 {isTransfer && (
                   <div className="mt-3 rounded-2xl border border-border-subtle bg-surface-card p-4 flex flex-col gap-3">
                     <fieldset>
                       <legend className="text-xs font-bold text-on-surface">
-                        1. Transfiere {formatCOP(total)} a una de estas cuentas
+                        1. Transfiere {formatCOP(isSeparado ? abono : total)} {isSeparado ? '(abono) ' : ''}a una de estas cuentas
                       </legend>
                       <div className="mt-2 flex flex-col gap-1.5">
                         {BANK_ACCOUNTS.map((a) => {
@@ -860,6 +950,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <span>Total</span>
                 <span className="tabular-nums">{formatCOP(total)}</span>
               </div>
+              {isSeparado && step === 'checkout' && (
+                <div className="flex justify-between text-sm font-bold text-primary-container">
+                  <span>Pagas hoy (abono)</span>
+                  <span className="tabular-nums">{formatCOP(abono)}</span>
+                </div>
+              )}
             </div>
 
             {step === 'cart' ? (
@@ -906,7 +1002,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     ? 'Subiendo comprobante…'
                     : isBold
                       ? `Pagar con Bold · ${formatCOP(total)}`
-                      : `Confirmar Pedido · ${formatCOP(total)}`)}
+                      : isSeparado
+                        ? `Separar · abono ${formatCOP(abono)}`
+                        : `Confirmar Pedido · ${formatCOP(total)}`)}
               </button>
             )}
           </div>

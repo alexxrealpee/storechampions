@@ -213,6 +213,19 @@ function OrderCard({ order }: { order: OrderRecord }) {
                 </dd>
               </>
             )}
+            {order.paymentMethod === 'Separado' && (
+              <>
+                <dt className="text-on-surface-variant">Abono</dt>
+                <dd className="text-on-surface">{formatCOP(order.deposit ?? 0)}</dd>
+                <dt className="text-on-surface-variant">Saldo</dt>
+                <dd className="text-on-surface">
+                  {formatCOP(order.balance ?? 0)}
+                  {order.reservedUntil
+                    ? ` · paga antes del ${new Date(`${order.reservedUntil}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}`
+                    : ''}
+                </dd>
+              </>
+            )}
             {!!order.boldFee && (
               <>
                 <dt className="text-on-surface-variant">Pago con Bold</dt>

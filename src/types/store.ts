@@ -111,7 +111,8 @@ export interface CartItem {
 export type PaymentMethod =
   | 'Transferencia'
   | 'Contraentrega'
-  | 'Bold';
+  | 'Bold'
+  | 'Separado';
 
 export interface OrderRecord {
   id: string;
@@ -140,6 +141,10 @@ export interface OrderRecord {
   codFee?: number;
   /** Costo adicional por pagar con Bold (13 %) */
   boldFee?: number;
+  /** Separado: abono pagado hoy, saldo pendiente y fecha límite (ISO) para pagar el resto */
+  deposit?: number;
+  balance?: number;
+  reservedUntil?: string;
   /** Foto del comprobante de la transferencia */
   receiptUrl?: string;
   /** Cuenta a la que el cliente transfirió ("Nequi 3243978705") */

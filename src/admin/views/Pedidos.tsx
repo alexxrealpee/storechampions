@@ -80,6 +80,26 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
                 <span className="text-secondary">Envío</span>
                 <span className="tabular-nums">{p.shippingCost ? formatCOP(p.shippingCost) : 'Gratis'}</span>
               </li>
+              {p.paymentMethod === 'Separado' && (
+                <>
+                  <li className="flex justify-between px-3.5 py-2.5 text-sm">
+                    <span className="text-secondary">Abono pagado</span>
+                    <span className="tabular-nums">{formatCOP(p.deposit ?? 0)}</span>
+                  </li>
+                  <li className="flex justify-between px-3.5 py-2.5 text-sm font-semibold">
+                    <span>
+                      Saldo pendiente
+                      {p.reservedUntil ? (
+                        <span className={`ml-1 font-normal ${new Date(`${p.reservedUntil}T23:59:59`) < new Date() ? 'text-red-700' : 'text-secondary'}`}>
+                          · hasta el {new Date(`${p.reservedUntil}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                          {new Date(`${p.reservedUntil}T23:59:59`) < new Date() ? ' (vencido)' : ''}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="tabular-nums">{formatCOP(p.balance ?? 0)}</span>
+                  </li>
+                </>
+              )}
               {!!p.boldFee && (
                 <li className="flex justify-between px-3.5 py-2.5 text-sm">
                   <span className="text-secondary">Pago con Bold (13%)</span>
