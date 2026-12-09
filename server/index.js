@@ -63,12 +63,28 @@ const activeFlag = (v) => (v === false || v === 0 || v === '0' ? 0 : 1);
 
 // ---------- Catálogo (con caché en memoria: la base de datos solo se lee cuando algo cambió) ----------
 // Para la tienda no hacen falta los datos internos de la migración ni los de cada variación
+// Precio tachado: en la tienda cada producto muestra como "precio antes" su precio + PRECIO_TACHADO_EXTRA,
+// y se cobra el precio guardado. No cambia la base de datos: con 0 (variable de entorno) vuelve a como estaba.
+// Si el producto ya tenía un precio antes mayor (descuento real), se conserva ese.
+const PRECIO_TACHADO_EXTRA = (() => {
+  const v = Number(process.env.PRECIO_TACHADO_EXTRA ?? 60000);
+  return Number.isFinite(v) && v >= 0 ? Math.round(v) : 60000;
+})();
+const tachado = (price, original) => {
+  if (!PRECIO_TACHADO_EXTRA || !(price > 0)) return original;
+  return Math.max(Number(original) || 0, price + PRECIO_TACHADO_EXTRA);
+};
+
 function forStore(p) {
   const { source, ...rest } = p;
   if (rest.variants) {
     rest.variants = rest.variants.map(({ size, color, price, originalPrice, stock, available, image }) => ({
-      size, color, price, originalPrice, stock, available, image,
+      size, color, price, originalPrice: tachado(price, originalPrice), stock, available, image,
     }));
+  }
+  if (PRECIO_TACHADO_EXTRA && rest.price > 0) {
+    rest.originalPrice = tachado(rest.price, rest.originalPrice);
+    rest.discountPercent = Math.round((1 - rest.price / rest.originalPrice) * 100);
   }
   return rest;
 }
