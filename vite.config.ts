@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(({ mode }) => {
   // npm run dev:tienda → la página local usa los productos y pedidos de la tienda publicada
-  const apiUrl = process.env.API_URL || (mode === 'tienda' ? 'https://upright-springgreen-koala-65.hostingersite.com' : '');
+  const apiUrl = process.env.API_URL || (mode === 'tienda' ? 'https://storechampions.com' : '');
   return {
     plugins: [
       react(),
