@@ -406,8 +406,8 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
           <span className="font-display text-xs text-on-surface font-bold leading-tight">
             ¿Dudas con tu talla o pedido?
           </span>
-          <span className="text-[11px] text-badge-shipping font-semibold">
-            WhatsApp 321 729 9890
+          <span className="text-[11px] text-on-surface font-semibold">
+            Asesoría directa Colombia
           </span>
         </div>
         <a
@@ -415,7 +415,7 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
           href={buildWhatsAppUrl('Hola Store Champions, deseo asesoría con unos tenis.', WHATSAPP_VENTAS)}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-13 h-13 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform"
+          className="w-13 h-13 rounded-full bg-badge-new text-on-primary flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform"
         >
           <WhatsAppLogo className="w-7 h-7" />
         </a>
@@ -427,7 +427,7 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
         href={buildWhatsAppUrl('Hola Store Champions, deseo asesoría con unos tenis.', WHATSAPP_VENTAS)}
         target="_blank"
         rel="noopener noreferrer"
-        className="md:hidden fixed right-4 z-40 w-13 h-13 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xl ring-4 ring-surface/80 active:scale-95 transition-transform"
+        className="md:hidden fixed right-4 z-40 w-13 h-13 rounded-full bg-badge-new text-on-primary flex items-center justify-center shadow-xl ring-4 ring-surface/80 active:scale-95 transition-transform"
         style={{ bottom: 'calc(3.5rem + 0.875rem + env(safe-area-inset-bottom))' }}
       >
         <WhatsAppLogo className="w-7 h-7" />
