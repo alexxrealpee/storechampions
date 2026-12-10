@@ -39,6 +39,32 @@ interface CartDrawerProps {
 /** Costo adicional por cada producto (par) cuando el cliente paga al recibir (contra entrega) */
 const COD_FEE = 20000;
 const BOLD_PENDING_KEY = 'sc_bold_pendiente';
+const DATOS_ENVIO_KEY = 'sc_datos_envio';
+const METODOS_VALIDOS: PaymentMethod[] = ['Transferencia', 'Contraentrega', 'Bold', 'Separado'];
+type DatosEnvio = Partial<{
+  customerName: string;
+  documentId: string;
+  phone: string;
+  department: string;
+  cityName: string;
+  address: string;
+  paymentMethod: string;
+}>;
+function leerDatosEnvio(): DatosEnvio {
+  try {
+    const d = JSON.parse(localStorage.getItem(DATOS_ENVIO_KEY) || '{}');
+    return d && typeof d === 'object' ? d : {};
+  } catch {
+    return {};
+  }
+}
+function guardarDatosEnvio(d: DatosEnvio) {
+  try {
+    localStorage.setItem(DATOS_ENVIO_KEY, JSON.stringify(d));
+  } catch {
+    /* modo incógnito o sin espacio: no pasa nada */
+  }
+}
 /** Costo adicional por pagar con Bold: 11 % del total (productos + envío). El servidor cobra lo mismo. */
 const BOLD_FEE_RATE = 0.11;
 /** Separar producto: abono fijo y plazo para pagar el resto. Si no paga en el plazo, pierde el abono. */
@@ -59,13 +85,40 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const { user, saveOrder } = useAccount();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
-  const [customerName, setCustomerName] = useState('');
-  const [documentId, setDocumentId] = useState('');
-  const [phone, setPhone] = useState('');
-  const [department, setDepartment] = useState('');
-  const [cityName, setCityName] = useState('');
-  const [address, setAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Contraentrega');
+  // Los datos de envío se recuerdan en este navegador para la próxima compra (aunque no tenga cuenta)
+  const guardados = leerDatosEnvio();
+  const [customerName, setCustomerName] = useState(guardados.customerName ?? '');
+  const [documentId, setDocumentId] = useState(guardados.documentId ?? '');
+  const [phone, setPhone] = useState(guardados.phone ?? '');
+  const [department, setDepartment] = useState(guardados.department ?? '');
+  const [cityName, setCityName] = useState(guardados.cityName ?? '');
+  const [address, setAddress] = useState(guardados.address ?? '');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    METODOS_VALIDOS.includes(guardados.paymentMethod as PaymentMethod)
+      ? (guardados.paymentMethod as PaymentMethod)
+      : 'Contraentrega'
+  );
+  useEffect(() => {
+    const t = setTimeout(
+      () => guardarDatosEnvio({ customerName, documentId, phone, department, cityName, address, paymentMethod }),
+      300
+    );
+    return () => clearTimeout(t);
+  }, [customerName, documentId, phone, department, cityName, address, paymentMethod]);
+  const hayDatosGuardados = !!(customerName || documentId || phone || department || cityName || address);
+  const borrarDatosEnvio = () => {
+    setCustomerName('');
+    setDocumentId('');
+    setPhone('');
+    setDepartment('');
+    setCityName('');
+    setAddress('');
+    try {
+      localStorage.removeItem(DATOS_ENVIO_KEY);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
   const [formError, setFormError] = useState('');
   // Transferencia: el cliente paga y sube la foto del comprobante antes de confirmar
   const [receiptUrl, setReceiptUrl] = useState('');
@@ -639,6 +692,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="p-3 rounded-xl bg-primary-fixed text-primary text-xs font-semibold">
                   {formError}
                 </div>
+              )}
+
+              {hayDatosGuardados && (
+                <p className="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low px-3 py-2 text-[11px] text-on-surface-variant">
+                  <span>Tus datos quedan guardados en este dispositivo para tu próxima compra.</span>
+                  <button
+                    type="button"
+                    onClick={borrarDatosEnvio}
+                    className="shrink-0 font-bold text-primary-container hover:underline cursor-pointer"
+                  >
+                    Borrar
+                  </button>
+                </p>
               )}
 
               <div>
