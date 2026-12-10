@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Download, ExternalLink, FileText, ImageIcon, Loader2, MessageCircle, PackageOpen, Printer, X } from 'lucide-react';
-import { compartirImagen, descargar, imprimir, pedidoImagen, pedidoTexto, whatsappTexto } from '../pedidoCompartir';
+import { TipoDespacho, compartirImagen, descargar, despachoFotos, despachoTexto, enviarDespacho, imprimir, pedidoImagen, pedidoTexto, whatsappTexto } from '../pedidoCompartir';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
 import { AdminPedido, adminApi, refrescar, useDatos } from '../api';
@@ -151,6 +151,22 @@ function PedidoRow({
   const [imagen, setImagen] = useState<Blob | null>(null);
   const [creandoImagen, setCreandoImagen] = useState(false);
   const toastFila = useToast();
+  const [despachando, setDespachando] = useState<TipoDespacho | null>(null);
+  const despachar = async (tipo: TipoDespacho) => {
+    setDespachando(tipo);
+    try {
+      const fotos = await despachoFotos(p, productos);
+      const r = await enviarDespacho(fotos, despachoTexto(p, tipo));
+      if (r === 'manual')
+        toastFila(
+          `Texto copiado y ${fotos.length === 1 ? 'foto descargada' : `${fotos.length} fotos descargadas`}: en WhatsApp Web adjunta las fotos y pega el texto (Ctrl+V)`
+        );
+    } catch (e) {
+      toastFila((e as Error).message, 'error');
+    } finally {
+      setDespachando(null);
+    }
+  };
   const crearImagen = async () => {
     setCreandoImagen(true);
     try {
@@ -368,6 +384,35 @@ function PedidoRow({
               </div>
             </div>
             {imagen && <VisorImagenPedido p={p} blob={imagen} onClose={() => setImagen(null)} />}
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold">Enviar a despacho (fotos con talla + datos)</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['pagamos', 'Pagamos envío', '❌'],
+                    ['contraentrega', 'Contraentrega envío', '💵'],
+                  ] as const
+                ).map(([tipo, txt, ico]) => {
+                  const sugerido = (tipo === 'contraentrega') === (p.paymentMethod === 'Contraentrega');
+                  return (
+                    <button
+                      key={tipo}
+                      type="button"
+                      onClick={() => despachar(tipo)}
+                      disabled={!!despachando}
+                      className={`${btnGhost} justify-center ${sugerido ? 'border-whatsapp-green/60 bg-whatsapp-green/5' : ''}`}
+                      title={sugerido ? 'Sugerido según el método de pago' : undefined}
+                    >
+                      {despachando === tipo ? <Loader2 className="h-4 w-4 animate-spin" /> : <span aria-hidden>{ico}</span>}
+                      {txt}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-secondary">
+                En celular se abre “Compartir” con las fotos y el texto juntos. En computador se copia el texto y se descargan las fotos.
+              </p>
+            </div>
             {wa && (
               <a href={wa} target="_blank" rel="noreferrer" className={btnGhost}>
                 <MessageCircle className="h-4 w-4 text-whatsapp-green" /> Escribir al cliente

@@ -321,3 +321,110 @@ export function imprimir(blob: Blob, titulo: string) {
   w.document.close();
   return true;
 }
+
+// ---------- Despacho (mensaje para la transportadora / bodega) ----------
+export type TipoDespacho = 'pagamos' | 'contraentrega';
+
+/** Texto de despacho con el formato de siempre (Interrapidísimo, caja detal) */
+export function despachoTexto(p: AdminPedido, tipo: TipoDespacho): string {
+  const nombre = (p.customerName || p.cliente.nombre || '').trim();
+  const tel = p.phone || p.cliente.telefono || '';
+  const correo = p.cliente.email || '';
+  const l: string[] = [];
+  if (tipo === 'pagamos') {
+    l.push(nombre.toUpperCase());
+    if (p.document) l.push(`CC ${p.document}`);
+  } else {
+    l.push(nombre);
+    if (p.document) l.push(p.document);
+  }
+  if (tel) l.push(tel);
+  l.push(p.address);
+  l.push(p.city);
+  if (correo) l.push(correo);
+  l.push('CAJA DETAL');
+  l.push(tipo === 'pagamos' ? 'PAGAMOS ENVÍO❌🚨' : 'CONTRAENTREGA EL ENVÍO 💵💵');
+  l.push('INTERRAPIDISIMO');
+  l.push('INTERRAPIDISIMO');
+  return l.join('\n');
+}
+
+/** Foto de cada producto con su talla ("Euro 39") y el nombre del cliente encima, como se envía a bodega */
+export async function despachoFotos(p: AdminPedido, extra: Extra): Promise<File[]> {
+  const nombre = (p.customerName || p.cliente.nombre || '').trim();
+  // Nombre corto: primer nombre + primer apellido ("Carolina del Pilar Navarro Jiménez" → "Carolina Navarro")
+  const w = nombre.split(/\s+/).filter((x) => x && !/^(de|del|la|las|los|y)$/i.test(x));
+  const corto = w.length >= 4 ? `${w[0]} ${w[w.length - 2]}` : w.slice(0, 2).join(' ');
+  const FONT = '"DM Sans", "Segoe UI", Roboto, Arial, sans-serif';
+  const archivos: File[] = [];
+  for (const [n, i] of p.items.entries()) {
+    const foto = await cargar(viaTienda(i.image || extra.get(i.productId)?.image));
+    const S = 1080;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#f1f1f6';
+    ctx.fillRect(0, 0, S, S);
+    if (foto) {
+      const lado = Math.min(foto.width, foto.height);
+      ctx.drawImage(foto, (foto.width - lado) / 2, (foto.height - lado) / 2, lado, lado, 0, 0, S, S);
+    } else {
+      ctx.fillStyle = '#6b6b76';
+      ctx.font = `700 48px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(i.name, S / 2, S / 2);
+      ctx.textAlign = 'left';
+    }
+    // Etiqueta de talla, centrada arriba
+    const talla = /^\d/.test(i.size) ? `Euro ${i.size}` : `Talla ${i.size}`;
+    ctx.font = `900 92px ${FONT}`;
+    const tw = ctx.measureText(talla).width;
+    const bx = (S - tw) / 2 - 36;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.roundRect(bx, 70, tw + 72, 130, 22);
+    ctx.fill();
+    ctx.fillStyle = '#d0101e';
+    ctx.fillText(talla, bx + 36, 168);
+    // Nombre del cliente (y cantidad o color si aplica)
+    const extraTxt = [i.quantity > 1 ? `x${i.quantity}` : '', i.color || ''].filter(Boolean).join(' · ');
+    const etiqueta = `${corto}${extraTxt ? ` · ${extraTxt}` : ''}`;
+    ctx.font = `700 46px ${FONT}`;
+    const ew = ctx.measureText(etiqueta).width;
+    const ex = (S - ew) / 2 - 24;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.roundRect(ex, 220, ew + 48, 70, 14);
+    ctx.fill();
+    ctx.fillStyle = '#111111';
+    ctx.fillText(etiqueta, ex + 24, 270);
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+    if (blob) archivos.push(new File([blob], `${p.id}-${n + 1}-euro-${i.size}.jpg`, { type: 'image/jpeg' }));
+  }
+  return archivos;
+}
+
+/**
+ * Envía fotos + texto por WhatsApp. En celular (y en navegadores que lo permiten) abre "Compartir" con todo junto.
+ * Si no se puede, copia el texto, descarga las fotos y abre WhatsApp Web. Devuelve 'compartido' | 'manual'.
+ */
+export async function enviarDespacho(archivos: File[], texto: string): Promise<'compartido' | 'manual'> {
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.share && archivos.length && nav.canShare?.({ files: archivos, text: texto })) {
+    try {
+      await nav.share({ files: archivos, text: texto });
+      return 'compartido';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'compartido';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch {
+    /* sin permiso de portapapeles */
+  }
+  for (const f of archivos) descargar(f, f.name);
+  window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+  return 'manual';
+}
