@@ -13,7 +13,7 @@ import {
   BadgeCheck,
 } from 'lucide-react';
 import { HERO_DESKTOP_IMAGE, HERO_MOBILE_IMAGE } from '../data/catalog';
-import { buildWhatsAppUrl } from '../utils/format';
+import { buildWhatsAppUrl, WHATSAPP_VENTAS } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 
 interface HeroSectionProps {
@@ -147,7 +147,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
               <a
                 href={buildWhatsAppUrl(
-                  'Hola Asesor 1 de Store Champions, necesito ayuda para elegir mis tenis.'
+                  'Hola Asesor 1 de Store Champions, necesito ayuda para elegir mis tenis.',
+                  WHATSAPP_VENTAS
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -229,7 +230,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <a
-                  href={buildWhatsAppUrl('Hola Asesor 1 de Store Champions, quiero asesoría con mi pedido.')}
+                  href={buildWhatsAppUrl('Hola Asesor 1 de Store Champions, quiero asesoría con mi pedido.', WHATSAPP_VENTAS)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="h-10 rounded-full bg-white text-[#111111] border border-black/10 text-[11px] uppercase flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform font-bold tracking-tight whitespace-nowrap"
