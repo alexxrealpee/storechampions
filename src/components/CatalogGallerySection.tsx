@@ -85,7 +85,10 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = PRODUCTS.filter((p) => {
-      const matchCat = activeCategory === 'todos' || p.categories.includes(activeCategory);
+      // "Ofertas" = los productos que el administrador marcó como oferta
+      const matchCat =
+        activeCategory === 'todos' ||
+        (activeCategory === 'ofertas' ? Boolean(p.isFlashDeal) : p.categories.includes(activeCategory));
       const matchBrand = !selectedBrand || p.brandKey === selectedBrand;
       const matchPrice = p.price <= maxPrice;
       const matchStyle = !selectedStyle || Boolean(p.styleTags?.includes(selectedStyle));

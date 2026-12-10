@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PackagePlus, Plus, Upload } from 'lucide-react';
+import { Flame, PackagePlus, Plus, Upload } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminProduct, adminApi } from '../api';
 import { Chips, EmptyState, PageHeader, SearchBox, Spinner, Switch, btnGhost, btnPrimary, card, useConfirm, useToast } from '../ui';
 
-type Filtro = 'todos' | 'visibles' | 'ocultos' | 'agotados';
+type Filtro = 'todos' | 'ofertas' | 'visibles' | 'ocultos' | 'agotados';
 const TANDA = 24;
 
 export function Productos({
@@ -34,6 +34,7 @@ export function Productos({
       if (filtro === 'visibles' && !activo) return false;
       if (filtro === 'ocultos' && activo) return false;
       if (filtro === 'agotados' && p.inStock !== false) return false;
+      if (filtro === 'ofertas' && !p.isFlashDeal) return false;
       return !t || [p.name, p.brand, p.sku, p.id].some((v) => v?.toLowerCase().includes(t));
     });
   }, [products, q, filtro]);
@@ -66,6 +67,20 @@ export function Productos({
     }
   };
 
+  // Ofertas: los productos marcados salen en "Ofertas activas" de la portada y en la página de Ofertas
+  const toggleOferta = async (p: AdminProduct) => {
+    const isFlashDeal = !p.isFlashDeal;
+    setBusy(`oferta-${p.id}`);
+    try {
+      await adminApi.update(p.id, { ...p, isFlashDeal });
+      toast(isFlashDeal ? `"${p.name}" ahora sale en Ofertas` : `"${p.name}" ya no sale en Ofertas`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const importar = async () => {
     const ok = await confirm({
       title: `Importar ${STATIC_PRODUCTS.length} productos`,
@@ -85,6 +100,7 @@ export function Productos({
 
   const visibles = products.filter((p) => p.activo !== false).length;
   const agotados = products.filter((p) => p.inStock === false).length;
+  const enOfertas = products.filter((p) => p.isFlashDeal).length;
 
   return (
     <div>
@@ -123,11 +139,20 @@ export function Productos({
               onChange={setFiltro}
               options={[
                 { key: 'todos', label: 'Todos', count: products.length },
+                { key: 'ofertas', label: 'En ofertas', count: enOfertas },
                 { key: 'visibles', label: 'Visibles', count: visibles },
                 { key: 'ocultos', label: 'Ocultos', count: products.length - visibles },
                 { key: 'agotados', label: 'Agotados', count: agotados },
               ]}
             />
+            {filtro === 'ofertas' && (
+              <p className="rounded-xl bg-primary-container/5 border border-primary-container/20 px-3.5 py-2.5 text-[13px] leading-snug">
+                <Flame className="mr-1 inline h-4 w-4 -translate-y-px text-primary-container" />
+                Estos productos salen en <strong>Ofertas activas</strong>: los primeros 8 (con stock) en la portada y todos en
+                la página de Ofertas. Toca <strong>Oferta</strong> en cualquier producto para agregarlo o quitarlo. El orden
+                sigue el campo <strong>Orden</strong> de cada producto.
+              </p>
+            )}
           </div>
 
           {lista.length === 0 ? (
@@ -181,7 +206,24 @@ export function Productos({
                       </button>
                       <div className="flex shrink-0 items-center justify-between gap-2 sm:mt-auto sm:p-3 sm:pt-1">
                         <span className="hidden font-display font-extrabold tabular-nums sm:inline">{formatCOP(p.price).replace(' COP', '')}</span>
-                        <Switch checked={activo} disabled={busy === p.id} onChange={() => toggle(p)} label={activo ? 'Ocultar de la tienda' : 'Mostrar en la tienda'} />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleOferta(p)}
+                            disabled={busy === `oferta-${p.id}`}
+                            aria-pressed={!!p.isFlashDeal}
+                            title={p.isFlashDeal ? 'Quitar de Ofertas activas' : 'Mostrar en Ofertas activas'}
+                            className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                              p.isFlashDeal
+                                ? 'bg-primary-container text-white'
+                                : 'border border-black/15 text-secondary hover:border-primary-container hover:text-primary-container'
+                            }`}
+                          >
+                            <Flame className="h-3.5 w-3.5" />
+                            Oferta
+                          </button>
+                          <Switch checked={activo} disabled={busy === p.id} onChange={() => toggle(p)} label={activo ? 'Ocultar de la tienda' : 'Mostrar en la tienda'} />
+                        </div>
                       </div>
                     </li>
                   );
