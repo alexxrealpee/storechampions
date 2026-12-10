@@ -71,6 +71,8 @@ export interface Product {
   freeShipping?: boolean;
   isNewArrival?: boolean;
   isFlashDeal?: boolean;
+  /** Posición en "Ofertas activas" (se ordena arrastrando en el panel) */
+  ofertaOrden?: number;
   image: string;
   altImage?: string;
   gallery?: string[];

@@ -78,7 +78,12 @@ export function cleanProduct(input, idFromUrl) {
   if (badge) product.badge = badge;
   if (p.freeShipping) product.freeShipping = true;
   if (p.isNewArrival) product.isNewArrival = true;
-  if (p.isFlashDeal) product.isFlashDeal = true;
+  if (p.isFlashDeal) {
+    product.isFlashDeal = true;
+    // Posición dentro de "Ofertas activas" (se ordena arrastrando en el panel)
+    const ofertaOrden = num(p.ofertaOrden);
+    if (ofertaOrden !== undefined) product.ofertaOrden = ofertaOrden;
+  }
   if (AVAIL.has(p.availabilityTag)) product.availabilityTag = p.availabilityTag;
   const styleTags = strList(p.styleTags, 10);
   if (styleTags.length) product.styleTags = styleTags;

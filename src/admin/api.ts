@@ -101,6 +101,13 @@ export const adminApi = {
       refrescar('resumen');
       return r;
     }),
+  /** Guarda el orden de "Ofertas activas" (ids en el orden nuevo) */
+  ordenOfertas: (ids: string[]) =>
+    request<{ ok: boolean }>('/api/admin/productos/ofertas-orden', json('POST', { ids })).then((r) => {
+      const pos = new Map(ids.map((id, i) => [id, i]));
+      actualizar('productos', (l) => l.map((x) => (pos.has(x.id) ? { ...x, ofertaOrden: pos.get(x.id) } : x)));
+      return r;
+    }),
   importar: (productos: Product[]) =>
     request<{ creados: number; omitidos: number; errores: string[] }>(
       '/api/admin/productos/importar',

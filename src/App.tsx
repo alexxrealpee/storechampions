@@ -212,7 +212,10 @@ export default function App() {
   // Se calcula una sola vez con lo que llegó primero, para que la portada no salte cuando llega el catálogo completo
   const [homeLists] = useState(() => ({
     newArrivals: homeSource.filter((p) => p.isNewArrival && p.inStock !== false).slice(0, 8),
-    flashDeals: homeSource.filter((p) => p.isFlashDeal && p.inStock !== false).slice(0, 8),
+    flashDeals: homeSource
+      .filter((p) => p.isFlashDeal && p.inStock !== false)
+      .sort((a, b) => (a.ofertaOrden ?? 1e9) - (b.ofertaOrden ?? 1e9))
+      .slice(0, 8),
     homeCatalog: homeSource.filter((p) => !p.isNewArrival && !p.isFlashDeal && p.inStock !== false).slice(0, 12),
   }));
   const { newArrivals, flashDeals, homeCatalog } = homeLists;

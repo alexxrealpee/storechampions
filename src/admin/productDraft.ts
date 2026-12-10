@@ -66,7 +66,7 @@ export interface Draft {
   /** Variantes con precio y stock por talla (vienen de WooCommerce o se agregan aquí) */
   variants: ProductVariant[];
   /** Datos que el editor no muestra pero no se deben perder al guardar */
-  keep: Pick<Product, 'attributes' | 'source' | 'shipping'> & { stock?: number | null; inStock?: boolean };
+  keep: Pick<Product, 'attributes' | 'source' | 'shipping' | 'ofertaOrden'> & { stock?: number | null; inStock?: boolean };
 }
 
 export const emptyDraft = (): Draft => ({
@@ -129,7 +129,7 @@ export const toDraft = (p: AdminProduct): Draft => ({
   orden: String(p.orden ?? 0),
   colors: p.colors,
   variants: p.variants ?? [],
-  keep: { attributes: p.attributes, source: p.source, shipping: p.shipping, stock: p.stock, inStock: p.inStock },
+  keep: { attributes: p.attributes, source: p.source, shipping: p.shipping, stock: p.stock, inStock: p.inStock, ofertaOrden: p.ofertaOrden },
 });
 
 export const splitList = (s: string) =>
@@ -177,6 +177,7 @@ export const fromDraft = (d: Draft): AdminProduct => {
     ...(d.keep.attributes ? { attributes: d.keep.attributes } : {}),
     ...(d.keep.source ? { source: d.keep.source } : {}),
     ...(d.keep.shipping ? { shipping: d.keep.shipping } : {}),
+    ...(d.keep.ofertaOrden !== undefined ? { ofertaOrden: d.keep.ofertaOrden } : {}),
     ...(d.variants.length
       ? { variants: d.variants }
       : { stock: d.keep.stock ?? null, inStock: d.keep.inStock }),

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { Flame, GripVertical, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminProduct, adminApi } from '../api';
@@ -29,7 +29,7 @@ export function Productos({
 
   const lista = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return products.filter((p) => {
+    const out = products.filter((p) => {
       const activo = p.activo !== false;
       if (filtro === 'visibles' && !activo) return false;
       if (filtro === 'ocultos' && activo) return false;
@@ -37,7 +37,80 @@ export function Productos({
       if (filtro === 'ofertas' && !p.isFlashDeal) return false;
       return !t || [p.name, p.brand, p.sku, p.id].some((v) => v?.toLowerCase().includes(t));
     });
+    // En Ofertas se muestran en el mismo orden que en la tienda
+    if (filtro === 'ofertas') out.sort((a, b) => (a.ofertaOrden ?? 1e9) - (b.ofertaOrden ?? 1e9));
+    return out;
   }, [products, q, filtro]);
+
+  // ---------- Ordenar ofertas arrastrando (mouse sostenido o dedo sobre el ícono ⠿) ----------
+  const ordenable = filtro === 'ofertas' && !q.trim();
+  const [dragIds, setDragIds] = useState<string[] | null>(null); // orden mientras se arrastra
+  const [dragId, setDragId] = useState<string | null>(null);
+  const dragStart = useRef<{ id: string; x: number; y: number; started: boolean; pointerId: number } | null>(null);
+  const justDragged = useRef(false);
+  const vista = useMemo(() => {
+    if (!dragIds) return lista;
+    const byId = new Map(lista.map((p) => [p.id, p]));
+    return dragIds.map((id) => byId.get(id)).filter((p): p is AdminProduct => !!p);
+  }, [lista, dragIds]);
+
+  const onDragDown = (e: React.PointerEvent, id: string, inmediato = false) => {
+    if (!ordenable || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    dragStart.current = { id, x: e.clientX, y: e.clientY, started: false, pointerId: e.pointerId };
+    if (inmediato) empezarArrastre(e);
+  };
+  const empezarArrastre = (e: React.PointerEvent) => {
+    const d = dragStart.current;
+    if (!d) return;
+    d.started = true;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDragIds(lista.map((p) => p.id));
+    setDragId(d.id);
+  };
+  const onDragMove = (e: React.PointerEvent) => {
+    const d = dragStart.current;
+    if (!d) return;
+    if (!d.started) {
+      // El mouse empieza a arrastrar al moverse 6 px con el botón sostenido (un clic normal abre el editor)
+      if (e.pointerType !== 'mouse' || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+      empezarArrastre(e);
+    }
+    e.preventDefault();
+    const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-oferta-id]');
+    const target = over?.dataset.ofertaId;
+    if (!target || target === d.id) return;
+    setDragIds((ids) => {
+      if (!ids) return ids;
+      const from = ids.indexOf(d.id);
+      const to = ids.indexOf(target);
+      if (from < 0 || to < 0) return ids;
+      const next = [...ids];
+      next.splice(from, 1);
+      next.splice(to, 0, d.id);
+      return next;
+    });
+  };
+  const onDragUp = async () => {
+    const d = dragStart.current;
+    dragStart.current = null;
+    if (!d?.started) return;
+    justDragged.current = true;
+    setTimeout(() => (justDragged.current = false), 50);
+    const ids = dragIds;
+    setDragId(null);
+    if (!ids || ids.join() === lista.map((p) => p.id).join()) {
+      setDragIds(null);
+      return;
+    }
+    try {
+      await adminApi.ordenOfertas(ids);
+      toast('Orden de ofertas guardado: así se ve en la tienda');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setDragIds(null);
+    }
+  };
 
   // Se dibujan por tandas de 24 (con 1.800+ productos el celular se pondría lento)
   const [mostrar, setMostrar] = useState(TANDA);
@@ -169,7 +242,8 @@ export function Productos({
               <p className="rounded-xl bg-primary-container/5 border border-primary-container/20 px-3.5 py-2.5 text-[13px] leading-snug">
                 <Flame className="mr-1 inline h-4 w-4 -translate-y-px text-primary-container" />
                 Estos productos salen en <strong>Ofertas activas</strong>: los primeros 8 (con stock) en la portada y todos en
-                la página de Ofertas. Toca <strong>Oferta</strong> en cualquier producto para agregarlo o quitarlo.
+                la página de Ofertas. Toca <strong>Oferta</strong> en cualquier producto para agregarlo o quitarlo.{' '}
+                <strong>Para cambiar el orden, mantén presionado y arrastra</strong> cada producto (en celular, desde el ícono ⠿).
               </p>
             )}
           </div>
@@ -180,14 +254,48 @@ export function Productos({
             <>
               {/* Celular: lista compacta (se ven más productos por pantalla). Desde tablet: tarjetas */}
               <ul className="flex flex-col gap-2 sm:grid sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
-                {lista.slice(0, mostrar).map((p) => {
+                {vista.slice(0, ordenable ? vista.length : mostrar).map((p, idx) => {
                   const activo = p.activo !== false;
                   const agotado = p.inStock === false;
                   return (
                     <li
                       key={p.id}
-                      className={`${card} group relative flex items-center gap-3 overflow-hidden p-2 pr-3 transition hover:border-on-surface/30 sm:flex-col sm:items-stretch sm:gap-0 sm:p-0`}
+                      data-oferta-id={ordenable ? p.id : undefined}
+                      onPointerDown={ordenable ? (e) => onDragDown(e, p.id) : undefined}
+                      onPointerMove={ordenable ? onDragMove : undefined}
+                      onPointerUp={ordenable ? onDragUp : undefined}
+                      onPointerCancel={ordenable ? onDragUp : undefined}
+                      onClickCapture={(e) => {
+                        if (justDragged.current) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }
+                      }}
+                      className={`${card} group relative flex items-center gap-3 overflow-hidden p-2 pr-3 transition hover:border-on-surface/30 sm:flex-col sm:items-stretch sm:gap-0 sm:p-0 ${
+                        ordenable ? 'select-none sm:cursor-grab' : ''
+                      } ${dragId === p.id ? 'z-20 scale-[1.02] opacity-80 ring-2 ring-primary-container shadow-xl sm:cursor-grabbing' : ''}`}
                     >
+                      {ordenable && (
+                        <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1 sm:left-2 sm:top-2">
+                          <span className="rounded-full bg-on-surface px-2 py-0.5 text-[11px] font-extrabold text-white tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              onDragDown(e, p.id, true);
+                            }}
+                            onPointerMove={onDragMove}
+                            onPointerUp={onDragUp}
+                            onPointerCancel={onDragUp}
+                            className="pointer-events-auto grid h-7 w-7 touch-none place-items-center rounded-full bg-white/95 text-on-surface shadow ring-1 ring-black/10 cursor-grab active:cursor-grabbing"
+                            title="Mantén presionado y arrastra para cambiar el orden"
+                            aria-label={`Arrastrar ${p.name} para cambiar su posición`}
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </span>
+                        </div>
+                      )}
                       {/* Botón eliminar sobre la foto (esquina inferior derecha) */}
                       <div className="pointer-events-none absolute z-10 left-2 top-1/2 h-16 w-16 -translate-y-1/2 sm:left-0 sm:top-0 sm:aspect-square sm:h-auto sm:w-full sm:translate-y-0">
                         <button
@@ -214,6 +322,7 @@ export function Productos({
                             loading="lazy"
                             decoding="async"
                             referrerPolicy="no-referrer"
+                            draggable={false}
                             className={`h-full w-full object-cover transition ${activo ? '' : 'opacity-40 grayscale'}`}
                           />
                           {!activo && (
@@ -261,7 +370,7 @@ export function Productos({
                   );
                 })}
               </ul>
-              {quedan > 0 && (
+              {quedan > 0 && !ordenable && (
                 <div ref={finRef} className="flex justify-center py-6">
                   <button type="button" onClick={() => setMostrar((m) => m + TANDA)} className={btnGhost}>
                     Ver más ({quedan.toLocaleString('es-CO')} restantes)

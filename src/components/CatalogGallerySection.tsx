@@ -118,6 +118,8 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
     if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
     if (sortBy === 'discount')
       return [...list].sort((a, b) => (b.discountPercent || 0) - (a.discountPercent || 0));
+    // En Ofertas, el orden que se definió arrastrando en el panel
+    if (activeCategory === 'ofertas') return [...list].sort((a, b) => (a.ofertaOrden ?? 1e9) - (b.ofertaOrden ?? 1e9));
     return list;
   }, [
     PRODUCTS,

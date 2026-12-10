@@ -109,11 +109,14 @@ async function activeProducts() {
   return (entry.parsed ??= JSON.parse(entry.body));
 }
 
+// Ofertas: primero las que tienen posición (arrastradas en el panel), luego el resto en su orden de siempre
+const porOfertaOrden = (a, b) => (a.ofertaOrden ?? 1e9) - (b.ofertaOrden ?? 1e9);
+
 /** Los mismos 28 productos que muestra la portada: 8 nuevos, 8 en oferta y 12 del catálogo. */
 function homePicks(list) {
   const ok = list.filter((p) => p.inStock !== false);
   const nuevos = ok.filter((p) => p.isNewArrival).slice(0, 8);
-  const ofertas = ok.filter((p) => p.isFlashDeal).slice(0, 8);
+  const ofertas = ok.filter((p) => p.isFlashDeal).sort(porOfertaOrden).slice(0, 8);
   const resto = ok.filter((p) => !p.isNewArrival && !p.isFlashDeal).slice(0, 12);
   const ids = new Set();
   return [...nuevos, ...ofertas, ...resto].filter((p) => !ids.has(p.id) && ids.add(p.id));
@@ -181,6 +184,30 @@ app.post('/api/admin/productos', verificarAdmin, async (req, res) => {
     }
     console.error('[POST /api/admin/productos]', e.message);
     res.status(500).json({ error: 'No se pudo guardar el producto' });
+  }
+});
+
+// Orden de la sección "Ofertas activas": recibe los ids en el orden nuevo (arrastrados en el panel)
+app.post('/api/admin/productos/ofertas-orden', verificarAdmin, async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 500).map((x) => String(x).slice(0, 80)) : [];
+  if (!ids.length) return res.status(400).json({ error: 'No llegó el orden' });
+  try {
+    const [rows] = await pool.query('SELECT id, datos FROM productos WHERE id IN (?)', [ids]);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    let cambiados = 0;
+    for (const [i, id] of ids.entries()) {
+      const row = byId.get(id);
+      if (!row) continue;
+      const datos = JSON.parse(row.datos || '{}');
+      if (!datos.isFlashDeal || datos.ofertaOrden === i) continue;
+      datos.ofertaOrden = i;
+      await pool.query('UPDATE productos SET datos = ? WHERE id = ?', [JSON.stringify(datos), id]);
+      cambiados++;
+    }
+    res.json({ ok: true, cambiados });
+  } catch (e) {
+    console.error('[POST /api/admin/productos/ofertas-orden]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar el orden' });
   }
 });
 
