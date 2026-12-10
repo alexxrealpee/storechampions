@@ -405,12 +405,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           ? ` Separado: abono ${formatCOP(confirmedOrder.deposit ?? 0)}, saldo ${formatCOP(confirmedOrder.balance ?? 0)} hasta el ${confirmedOrder.reservedUntil}.`
           : ''
       }${confirmedOrder.receiptUrl ? ` Comprobante de pago: ${confirmedOrder.receiptUrl}` : ''}`
-    : `Hola Store Champions! Quiero confirmar mi carrito por WhatsApp: ${items
+    : `Hola Store Champions! Quiero comprar al detal: ${items
         .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
         .join(', ')} (Total ${formatCOP(total)}).`;
-  const mayoristaSummary = `Hola Store Champions! Quiero comprar al por mayor: ${items
+  const mayoristaSummary = `Hola Store Champions! Quiero ser mayorista. Me interesa: ${items
     .map((i) => `${i.quantity}x ${i.product.name} Talla ${i.size}`)
-    .join(', ')}. ¿Qué precios y cantidades mínimas manejan?`;
+    .join(', ')}. ¿Me envías los precios al por mayor y las cantidades mínimas?`;
 
   return (
     <div

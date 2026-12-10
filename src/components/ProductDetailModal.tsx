@@ -87,12 +87,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     onClose();
   };
 
-  const whatsappText = `Hola Store Champions! Quiero pedir: ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}, Talla ${selectedSize}${
+  // Compra al detal → 321 729 9890
+  const whatsappText = `Hola Store Champions! Quiero comprar al detal: ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}, Talla ${selectedSize}${
     selectedColor ? `, Color ${selectedColor}` : ''
   } por ${formatCOP(unitPrice)}.`;
-  const mayoristaText = `Hola Store Champions! Quiero comprar al por mayor: ${product.name}${
+  // Mayorista → 324 397 8705
+  const mayoristaText = `Hola Store Champions! Quiero ser mayorista. Me interesa: ${product.name}${
     product.sku ? ` (SKU: ${product.sku})` : ''
-  }. ¿Qué precios y cantidades mínimas manejan?`;
+  }. ¿Me envías los precios al por mayor y las cantidades mínimas?`;
 
   return (
     <div
