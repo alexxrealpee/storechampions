@@ -19,6 +19,18 @@ export const CATEGORY_OPTIONS: { key: CategorySegment; label: string }[] = [
   { key: 'ofertas', label: 'Ofertas' },
 ];
 export const GENDERS: Product['gender'][] = ['Hombre', 'Dama', 'Unisex'];
+
+/** Tallas de cada línea (calzado, tallas colombianas) para agregarlas con un clic */
+export const TALLAS_LINEA = {
+  dama: ['35', '36', '37', '38', '39', '40'],
+  caballero: ['40', '41', '42', '43', '44'],
+  unisex: ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44'],
+};
+export const TALLAS_POR_GENERO: Partial<Record<Product['gender'], string[]>> = {
+  Dama: TALLAS_LINEA.dama,
+  Hombre: TALLAS_LINEA.caballero,
+  Unisex: TALLAS_LINEA.unisex,
+};
 export const TIERS: Product['qualityTier'][] = ['Gama Alta 1.1', 'Importado Premium', 'Streetwear Champions'];
 export const AVAIL: NonNullable<Product['availabilityTag']>[] = ['ESENCIAL', 'ÚLTIMOS PARES', 'GAMA ALTA 1.1'];
 

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, Link2, Loader2, Plus, Star, Trash2, X } from 'lucide-react';
 import { BrandKey, CategorySegment, Product, ProductVariant } from '../../types/store';
-import { formatCOP } from '../../utils/format';
+import { formatCOP, sortSizes } from '../../utils/format';
 import { ProductCard } from '../../components/ProductCard';
 import { adminApi, subirImagenes } from '../api';
-import { AVAIL, BRAND_OPTIONS, CATEGORY_OPTIONS, Draft, GENDERS, TIERS, fromDraft, splitList } from '../productDraft';
+import { AVAIL, BRAND_OPTIONS, CATEGORY_OPTIONS, Draft, GENDERS, TALLAS_LINEA, TALLAS_POR_GENERO, TIERS, fromDraft, splitList } from '../productDraft';
 import { Switch, btnGhost, btnPrimary, card, input, label, useConfirm, useToast } from '../ui';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -37,6 +37,26 @@ export function ProductEditor({
 
   const dirty = JSON.stringify(d) !== JSON.stringify(initial);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((prev) => ({ ...prev, [key]: value }));
+
+  // ---------- Tallas con un clic ----------
+  // Cambia la lista de tallas y deja una talla seleccionada válida (la del medio si la anterior ya no está)
+  const setSizes = (list: string[]) =>
+    setD((prev) => {
+      const ordered = sortSizes([...new Set(list)]);
+      const def = ordered.includes(prev.defaultSize) ? prev.defaultSize : ordered[Math.floor((ordered.length - 1) / 2)] ?? '';
+      return { ...prev, sizes: ordered.join(', '), defaultSize: def };
+    });
+  const toggleSize = (sz: string) => {
+    const cur = splitList(d.sizes);
+    setSizes(cur.includes(sz) ? cur.filter((x) => x !== sz) : [...cur, sz]);
+  };
+  // Al escoger "Para": en productos nuevos (o si las tallas son las de una línea) se ponen las tallas de esa línea
+  const setGender = (g: Product['gender']) => {
+    const cur = sortSizes(splitList(d.sizes)).join(',');
+    const esPreset = Object.values(TALLAS_LINEA).some((l) => l.join(',') === cur) || cur === '38,39,40,41,42';
+    set('gender', g);
+    if (d.isNew || esPreset) setSizes(TALLAS_POR_GENERO[g] ?? TALLAS_LINEA.unisex);
+  };
 
   const onFiles = async (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []).filter((f) => f.type.startsWith('image/'));
@@ -114,7 +134,7 @@ export function ProductEditor({
   const price = Number(d.price.replace(/\D/g, '')) || 0;
   const original = Number(d.originalPrice.replace(/\D/g, '')) || 0;
   const discount = original > price && price > 0 ? Math.round((1 - price / original) * 100) : 0;
-  const sizes = splitList(d.sizes);
+  const sizes = sortSizes(splitList(d.sizes));
 
   const vMin = d.variants.length ? d.variants.reduce((a, b) => (b.price < a.price ? b : a)) : null;
   const preview: Product = {
@@ -273,7 +293,7 @@ export function ProductEditor({
               </div>
               <div>
                 <label className={label} htmlFor="f-gender">Para</label>
-                <select id="f-gender" className={input} value={d.gender} onChange={(e) => set('gender', e.target.value as Product['gender'])}>
+                <select id="f-gender" className={input} value={d.gender} onChange={(e) => setGender(e.target.value as Product['gender'])}>
                   {GENDERS.map((g) => <option key={g}>{g}</option>)}
                 </select>
               </div>
@@ -357,8 +377,61 @@ export function ProductEditor({
             <div className="grid gap-4 sm:grid-cols-2">
               {d.variants.length ? null : (
               <div className="sm:col-span-2">
-                <label className={label} htmlFor="f-sizes">Tallas disponibles, separadas por coma</label>
-                <input id="f-sizes" className={input} value={d.sizes} onChange={(e) => set('sizes', e.target.value)} />
+                <span className={label}>Tallas disponibles</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['dama', 'Dama 35–40'],
+                      ['caballero', 'Caballero 40–44'],
+                      ['unisex', 'Todas 35–44'],
+                    ] as const
+                  ).map(([k, txt]) => {
+                    const on = sortSizes(sizes).join(',') === TALLAS_LINEA[k].join(',');
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setSizes(TALLAS_LINEA[k])}
+                        aria-pressed={on}
+                        className={`h-9 rounded-full border px-3.5 text-[13px] font-bold cursor-pointer transition-colors ${
+                          on ? 'border-primary-container bg-primary-container text-white' : 'border-border-subtle bg-white hover:border-on-surface/40'
+                        }`}
+                      >
+                        {txt}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Toca cada talla para agregarla o quitarla">
+                  {TALLAS_LINEA.unisex.map((sz) => {
+                    const on = sizes.includes(sz);
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => toggleSize(sz)}
+                        aria-pressed={on}
+                        className={`h-10 w-11 rounded-lg border-2 text-sm font-bold tabular-nums cursor-pointer transition-colors ${
+                          on ? 'border-on-surface bg-surface-container text-on-surface' : 'border-dashed border-border-subtle bg-white text-secondary hover:border-on-surface/40'
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-secondary">Toca cada número para agregarlo o quitarlo.</p>
+                <details className="mt-2 text-xs">
+                  <summary className="cursor-pointer text-secondary">Otras tallas (ropa: S, M, L…) — escribirlas a mano</summary>
+                  <input
+                    id="f-sizes"
+                    className={`${input} mt-2`}
+                    value={d.sizes}
+                    onChange={(e) => set('sizes', e.target.value)}
+                    aria-label="Tallas separadas por coma"
+                  />
+                </details>
+                {sizes.length > 0 && <p className={`${label} mt-3`}>Talla que sale seleccionada</p>}
                 {sizes.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Talla seleccionada por defecto">
                     {sizes.map((s) => (
@@ -374,7 +447,7 @@ export function ProductEditor({
                         {s}
                       </button>
                     ))}
-                    <span className="self-center text-xs text-secondary">Toca la talla que sale seleccionada</span>
+
                   </div>
                 )}
                 {sizes.length > 0 && (
