@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Download, ExternalLink, MessageCircle, PackageOpen, X } from 'lucide-react';
+import { ChevronDown, Download, ExternalLink, FileText, ImageIcon, Loader2, MessageCircle, PackageOpen, Printer, X } from 'lucide-react';
+import { compartirImagen, descargar, imprimir, pedidoImagen, pedidoTexto, whatsappTexto } from '../pedidoCompartir';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
 import { AdminPedido, adminApi, refrescar, useDatos } from '../api';
@@ -84,6 +85,58 @@ function VisorComprobante({ url, titulo, onClose }: { url: string; titulo: strin
   );
 }
 
+/** Vista previa de la imagen del pedido con compartir, descargar e imprimir */
+function VisorImagenPedido({ p, blob, onClose }: { p: AdminPedido; blob: Blob; onClose: () => void }) {
+  const toast = useToast();
+  const url = useMemo(() => URL.createObjectURL(blob), [blob]);
+  const archivo = `pedido-${p.id}.png`;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      URL.revokeObjectURL(url);
+    };
+  }, [onClose, url]);
+  const compartir = async () => {
+    const ok = await compartirImagen(blob, archivo, `Pedido ${p.id} - Store Champions`);
+    if (!ok) {
+      // En computador no se puede adjuntar una imagen a WhatsApp desde la página: se descarga y se abre WhatsApp
+      descargar(blob, archivo);
+      window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+      toast('La imagen se descargó: adjúntala en el chat de WhatsApp (clip ➜ Fotos)');
+    }
+  };
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Imagen del pedido ${p.id}`} className="fixed inset-0 z-[80] flex flex-col bg-black/85 backdrop-blur-sm" onClick={onClose}>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
+        <p className="truncate text-sm font-semibold">Pedido {p.id} · listo para imprimir</p>
+        <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 hover:bg-white/20 cursor-pointer" aria-label="Cerrar">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
+        <img src={url} alt={`Pedido ${p.id}`} className="mx-auto w-full max-w-md rounded-lg shadow-2xl" onClick={(e) => e.stopPropagation()} />
+      </div>
+      <div className="flex flex-wrap justify-center gap-2 border-t border-white/10 bg-black/40 px-4 py-3" onClick={(e) => e.stopPropagation()}>
+        <button type="button" onClick={compartir} className="inline-flex h-11 items-center gap-2 rounded-full bg-[#25D366] px-5 text-sm font-bold text-[#0b2e17] cursor-pointer">
+          <MessageCircle className="h-4 w-4" /> Enviar por WhatsApp
+        </button>
+        <button type="button" onClick={() => descargar(blob, archivo)} className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-5 text-sm font-bold text-white hover:bg-white/20 cursor-pointer">
+          <Download className="h-4 w-4" /> Descargar
+        </button>
+        <button
+          type="button"
+          onClick={() => !imprimir(blob, `Pedido ${p.id}`) && toast('Permite las ventanas emergentes para imprimir', 'error')}
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-5 text-sm font-bold text-white hover:bg-white/20 cursor-pointer"
+        >
+          <Printer className="h-4 w-4" /> Imprimir
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PedidoRow({
   p,
   onEstado,
@@ -95,6 +148,19 @@ function PedidoRow({
 }) {
   const [open, setOpen] = useState(false);
   const [verComprobante, setVerComprobante] = useState(false);
+  const [imagen, setImagen] = useState<Blob | null>(null);
+  const [creandoImagen, setCreandoImagen] = useState(false);
+  const toastFila = useToast();
+  const crearImagen = async () => {
+    setCreandoImagen(true);
+    try {
+      setImagen(await pedidoImagen(p, productos));
+    } catch (e) {
+      toastFila((e as Error).message, 'error');
+    } finally {
+      setCreandoImagen(false);
+    }
+  };
   const [busy, setBusy] = useState(false);
   const step = p.statusStep ?? 0;
   const units = p.items.reduce((n, i) => n + i.quantity, 0);
@@ -289,6 +355,19 @@ function PedidoRow({
                 }}
               />
             </div>
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold">Enviar detalles por WhatsApp</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => whatsappTexto(pedidoTexto(p, productos))} className={`${btnGhost} justify-center`}>
+                  <FileText className="h-4 w-4" /> Solo texto
+                </button>
+                <button type="button" onClick={crearImagen} disabled={creandoImagen} className={`${btnGhost} justify-center`}>
+                  {creandoImagen ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+                  Imagen para imprimir
+                </button>
+              </div>
+            </div>
+            {imagen && <VisorImagenPedido p={p} blob={imagen} onClose={() => setImagen(null)} />}
             {wa && (
               <a href={wa} target="_blank" rel="noreferrer" className={btnGhost}>
                 <MessageCircle className="h-4 w-4 text-whatsapp-green" /> Escribir al cliente

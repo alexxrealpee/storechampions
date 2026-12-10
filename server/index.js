@@ -188,6 +188,38 @@ app.post('/api/admin/productos', verificarAdmin, async (req, res) => {
   }
 });
 
+// Imagen de producto o comprobante servida desde este dominio (para armar la imagen imprimible del pedido:
+// el navegador solo deja exportar el dibujo si las fotos vienen del mismo sitio). Solo administradores
+// y solo desde el servidor de imágenes de la tienda.
+const IMG_HOSTS = (() => {
+  const hosts = new Set(['img.linnk.pro']);
+  try {
+    if (process.env.IMG_UPLOAD_URL) hosts.add(new URL(process.env.IMG_UPLOAD_URL).hostname);
+  } catch {
+    /* URL mal escrita: se queda img.linnk.pro */
+  }
+  return hosts;
+})();
+app.get('/api/admin/imagen', verificarAdmin, async (req, res) => {
+  let url;
+  try {
+    url = new URL(String(req.query.url || ''));
+  } catch {
+    return res.status(400).end();
+  }
+  if (url.protocol !== 'https:' || !IMG_HOSTS.has(url.hostname)) return res.status(400).end();
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const type = r.headers.get('content-type') || '';
+    if (!r.ok || !type.startsWith('image/')) return res.status(502).end();
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > 15 * 1024 * 1024) return res.status(413).end();
+    res.set('Content-Type', type).set('Cache-Control', 'private, max-age=86400').send(buf);
+  } catch {
+    res.status(502).end();
+  }
+});
+
 // Orden de la sección "Ofertas activas": recibe los ids en el orden nuevo (arrastrados en el panel)
 app.post('/api/admin/productos/ofertas-orden', verificarAdmin, async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 500).map((x) => String(x).slice(0, 80)) : [];
