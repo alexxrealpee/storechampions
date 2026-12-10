@@ -275,7 +275,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
       <div className="flex flex-col gap-2 pt-2 border-t border-border-subtle">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-secondary">
-            Talla (COL)
+            Talla (EUR)
           </span>
           <button
             type="button"
@@ -301,7 +301,7 @@ export const CatalogGallerySection: React.FC<CatalogGallerySectionProps> = ({
                 }`}
               >
                 <span className={`text-[8px] font-bold uppercase ${active ? 'text-white/75' : 'text-secondary'}`}>
-                  CO
+                  EUR
                 </span>
                 <span className="text-xs font-extrabold tabular-nums leading-tight">{sz}</span>
               </button>

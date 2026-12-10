@@ -241,7 +241,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="pt-1">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold uppercase text-on-surface-variant">
-                    Selecciona Talla ({product.sizes[0] === 'M' ? 'Ropa' : 'COL / US'}):
+                    Selecciona Talla ({product.sizes[0] === 'M' ? 'Ropa' : 'EUR'}):
                   </span>
                   <button
                     type="button"

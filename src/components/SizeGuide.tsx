@@ -22,14 +22,14 @@ const TABLAS: Record<SizeLine, Row[]> = {
 
 const LABEL: Record<SizeLine, string> = { dama: 'Tallas dama', caballero: 'Tallas caballero' };
 
-/** ¿La talla elegida (p. ej. "40") corresponde a esta fila (p. ej. "39 / 40")? */
-const matches = (row: Row, size?: string) => !!size && row.co.split('/').some((v) => v.trim() === size.trim());
+/** Las tallas de los productos están en EUR: se resalta la fila cuyo EUR coincide con la talla elegida */
+const matches = (row: Row, size?: string) => !!size && row.eur.split('/').some((v) => v.trim() === size.trim());
 
 /** Línea que conviene mostrar primero según el producto y la talla elegida. */
 export function defaultLine(gender?: string, size?: string): SizeLine {
   if (gender === 'Dama') return 'dama';
   if (gender === 'Hombre') return 'caballero';
-  return Number(size) > 0 && Number(size) <= 36 ? 'dama' : 'caballero';
+  return Number(size) > 0 && Number(size) <= 39 ? 'dama' : 'caballero';
 }
 
 /** ¿Las tallas del producto son de calzado (números)? La ropa (S, M, L…) no usa esta tabla. */
@@ -68,9 +68,9 @@ export const SizeGuide: React.FC<{ initial?: SizeLine; selectedSize?: string }> 
           <caption className="sr-only">{LABEL[line]}: equivalencias de talla</caption>
           <thead className="bg-surface-container text-on-surface-variant font-bold">
             <tr>
+              <th scope="col" className="py-2.5 text-on-surface">EUR</th>
               <th scope="col" className="py-2.5">CO</th>
               <th scope="col" className="py-2.5">US</th>
-              <th scope="col" className="py-2.5">EUR</th>
               <th scope="col" className="py-2.5">CM</th>
             </tr>
           </thead>
@@ -89,9 +89,9 @@ export const SizeGuide: React.FC<{ initial?: SizeLine; selectedSize?: string }> 
                         : 'bg-surface-card'
                   }
                 >
-                  <th scope="row" className="py-2.5 font-extrabold">{r.co}</th>
+                  <th scope="row" className="py-2.5 font-extrabold">{r.eur}</th>
+                  <td className="py-2.5">{r.co}</td>
                   <td className="py-2.5">{r.us}</td>
-                  <td className="py-2.5">{r.eur}</td>
                   <td className="py-2.5 font-semibold">{r.cm}</td>
                 </tr>
               );
@@ -101,7 +101,7 @@ export const SizeGuide: React.FC<{ initial?: SizeLine; selectedSize?: string }> 
       </div>
 
       <p className="text-[11px] leading-relaxed text-on-surface-variant">
-        Mide tu pie desde el talón hasta el dedo más largo y busca ese valor en la columna CM. Si quedas entre dos
+        Las tallas de la tienda están en EUR. Mide tu pie desde el talón hasta el dedo más largo y busca ese valor en la columna CM. Si quedas entre dos
         tallas, elige la mayor.
       </p>
     </div>

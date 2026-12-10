@@ -100,7 +100,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             {modal.type === 'size-guide' && (
               <>
                 <Ruler className="w-5 h-5 text-primary-container" />
-                <span>Guía Oficial de Tallas (COL / US / CM)</span>
+                <span>Guía Oficial de Tallas (EUR / COL / US / CM)</span>
               </>
             )}
             {modal.type === 'wholesale' && (

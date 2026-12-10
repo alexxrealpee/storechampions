@@ -294,7 +294,7 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
                 onClick={() => onOpenModal({ type: 'size-guide' })}
                 className="text-left text-xs text-on-surface-variant hover:text-primary-container transition-colors cursor-pointer"
               >
-                Guía Oficial de Tallas (US / COL)
+                Guía Oficial de Tallas (EUR / COL / US)
               </button>
               <button
                 type="button"

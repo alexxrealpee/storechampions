@@ -189,7 +189,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {isFlash && (
             <div className="mt-2.5 hidden sm:block">
               <span className="text-[11px] text-on-surface-variant font-semibold block mb-1">
-                Talla ({product.sizes[0] === 'M' ? 'Ropa' : 'Col / US'}):
+                Talla ({product.sizes[0] === 'M' ? 'Ropa' : 'EUR'}):
               </span>
               <div className="flex flex-wrap items-center gap-1">
                 {sizes.map((sz) => (
