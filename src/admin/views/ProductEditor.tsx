@@ -372,8 +372,8 @@ export function ProductEditor({
             </div>
           </Section>
 
-          {/* Tallas y descripción */}
-          <Section title={d.variants.length ? 'Descripción' : 'Tallas y descripción'}>
+          {/* Tallas, colores y estilo (la descripción, el SKU y la posición ya no se piden: se generan solos) */}
+          <Section title={d.variants.length ? 'Colores y estilo' : 'Tallas'}>
             <div className="grid gap-4 sm:grid-cols-2">
               {d.variants.length ? null : (
               <div className="sm:col-span-2">
@@ -473,23 +473,6 @@ export function ProductEditor({
               <div>
                 <label className={label} htmlFor="f-tags">Etiquetas de estilo</label>
                 <input id="f-tags" className={input} placeholder="Retro, Drop limitado" value={d.styleTags} onChange={(e) => set('styleTags', e.target.value)} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={label} htmlFor="f-desc">Descripción</label>
-                <textarea id="f-desc" className={`${input} h-auto min-h-28 py-3 leading-relaxed`} value={d.description} onChange={(e) => set('description', e.target.value)} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={label} htmlFor="f-hl">Puntos destacados, uno por línea</label>
-                <textarea id="f-hl" className={`${input} h-auto min-h-24 py-3 leading-relaxed`} value={d.highlights} onChange={(e) => set('highlights', e.target.value)} />
-              </div>
-              <div>
-                <label className={label} htmlFor="f-sku">SKU</label>
-                <input id="f-sku" className={input} placeholder="Se genera solo" value={d.sku} onChange={(e) => set('sku', e.target.value)} />
-              </div>
-              <div>
-                <label className={label} htmlFor="f-orden">Posición en la tienda</label>
-                <input id="f-orden" type="number" inputMode="numeric" className={input} value={d.orden} onChange={(e) => set('orden', e.target.value)} />
-                <p className="mt-1.5 text-xs text-secondary">Los números más bajos salen primero.</p>
               </div>
             </div>
           </Section>

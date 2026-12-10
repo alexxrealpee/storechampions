@@ -149,8 +149,7 @@ export function Productos({
               <p className="rounded-xl bg-primary-container/5 border border-primary-container/20 px-3.5 py-2.5 text-[13px] leading-snug">
                 <Flame className="mr-1 inline h-4 w-4 -translate-y-px text-primary-container" />
                 Estos productos salen en <strong>Ofertas activas</strong>: los primeros 8 (con stock) en la portada y todos en
-                la página de Ofertas. Toca <strong>Oferta</strong> en cualquier producto para agregarlo o quitarlo. El orden
-                sigue el campo <strong>Orden</strong> de cada producto.
+                la página de Ofertas. Toca <strong>Oferta</strong> en cualquier producto para agregarlo o quitarlo.
               </p>
             )}
           </div>
