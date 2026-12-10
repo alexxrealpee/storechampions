@@ -39,8 +39,8 @@ interface CartDrawerProps {
 /** Costo adicional por cada producto (par) cuando el cliente paga al recibir (contra entrega) */
 const COD_FEE = 20000;
 const BOLD_PENDING_KEY = 'sc_bold_pendiente';
-/** Costo adicional por pagar con Bold: 13 % del total (productos + envío). El servidor cobra lo mismo. */
-const BOLD_FEE_RATE = 0.13;
+/** Costo adicional por pagar con Bold: 11 % del total (productos + envío). El servidor cobra lo mismo. */
+const BOLD_FEE_RATE = 0.11;
 /** Separar producto: abono fijo y plazo para pagar el resto. Si no paga en el plazo, pierde el abono. */
 const SEPARADO_ABONO = 50000;
 const SEPARADO_MESES = 1;
@@ -490,7 +490,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 )}
                 {!!confirmedOrder.boldFee && (
                   <div className="flex justify-between">
-                    <span className="text-on-surface-variant">Pago con Bold (13%)</span>
+                    <span className="text-on-surface-variant">Pago con Bold (11%)</span>
                     <span className="font-bold text-on-surface tabular-nums">{formatCOP(confirmedOrder.boldFee)}</span>
                   </div>
                 )}
@@ -782,7 +782,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           )}
                           {method === 'Bold' && (
                             <span className={`text-[10px] font-semibold ${paymentMethod === method ? 'opacity-80' : 'text-on-surface-variant'}`}>
-                              Tarjeta, PSE, Nequi y más · +13%
+                              Tarjeta, PSE, Nequi y más · +11%
                             </span>
                           )}
                           {method === 'Contraentrega' && (
@@ -934,7 +934,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
               {boldFee > 0 && (
                 <div className="flex justify-between text-on-surface-variant">
-                  <span>Pago con Bold (13%)</span>
+                  <span>Pago con Bold (11%)</span>
                   <span className="tabular-nums font-semibold text-on-surface">{formatCOP(boldFee)}</span>
                 </div>
               )}

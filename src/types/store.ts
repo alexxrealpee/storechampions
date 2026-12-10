@@ -139,7 +139,7 @@ export interface OrderRecord {
   shippingCost: number;
   /** Recargo por pago contra entrega */
   codFee?: number;
-  /** Costo adicional por pagar con Bold (13 %) */
+  /** Costo adicional por pagar con Bold (11 %) */
   boldFee?: number;
   /** Separado: abono pagado hoy, saldo pendiente y fecha límite (ISO) para pagar el resto */
   deposit?: number;

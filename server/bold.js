@@ -19,8 +19,8 @@ export const boldConfigured = () => !!API_KEY() && !!SECRET();
 
 // Mismas reglas que el carrito
 // El envío es gratis en todos los productos
-// Costo adicional por pagar con Bold: 13 % sobre el total de la compra (productos + envío)
-export const BOLD_FEE_RATE = 0.13;
+// Costo adicional por pagar con Bold: 11 % sobre el total de la compra (productos + envío)
+export const BOLD_FEE_RATE = 0.11;
 
 const ORDER_RE = /^[A-Za-z0-9_-]{4,60}$/;
 
