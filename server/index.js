@@ -174,10 +174,21 @@ app.post('/api/admin/productos', verificarAdmin, async (req, res) => {
   const { product, error } = cleanProduct(req.body);
   if (error) return res.status(400).json({ error });
   try {
-    await pool.query(
-      'INSERT INTO productos (id, datos, activo, orden) VALUES (?, ?, ?, ?)',
-      [product.id, JSON.stringify(product), activeFlag(req.body?.activo), num(req.body?.orden) ?? 0]
-    );
+    // Dos productos pueden llamarse igual (ej. mismo modelo en otro color): el identificador
+    // sale del nombre, así que si ya existe se le agrega -2, -3… en vez de rechazarlo.
+    const base = product.id;
+    for (let n = 2; ; n++) {
+      try {
+        await pool.query(
+          'INSERT INTO productos (id, datos, activo, orden) VALUES (?, ?, ?, ?)',
+          [product.id, JSON.stringify(product), activeFlag(req.body?.activo), num(req.body?.orden) ?? 0]
+        );
+        break;
+      } catch (e) {
+        if (e.code !== 'ER_DUP_ENTRY' || n > 200) throw e;
+        product.id = `${base.slice(0, 76)}-${n}`;
+      }
+    }
     res.status(201).json({ producto: product });
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') {
