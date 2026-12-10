@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { COURIERS, PAYMENT_GATEWAYS } from '../data/catalog';
 import { ActiveModal, CategorySegment } from '../types/store';
-import { buildWhatsAppUrl } from '../utils/format';
+import { buildWhatsAppUrl, WHATSAPP_VENTAS } from '../utils/format';
+import { WhatsAppLogo } from './WhatsAppLogo';
 
 interface TrustAndFooterProps {
   onSelectCategory: (cat: CategorySegment) => void;
@@ -406,32 +407,30 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
             ¿Dudas con tu talla o pedido?
           </span>
           <span className="text-[11px] text-badge-shipping font-semibold">
-            Asesoría directa Colombia
+            WhatsApp 321 729 9890
           </span>
         </div>
         <a
           aria-label="Contactar por WhatsApp"
-          href={buildWhatsAppUrl(
-            'Hola Store Champions, deseo asesoría con unos tenis.'
-          )}
+          href={buildWhatsAppUrl('Hola Store Champions, deseo asesoría con unos tenis.', WHATSAPP_VENTAS)}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-13 h-13 rounded-full bg-badge-new text-on-primary flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform"
+          className="w-13 h-13 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform"
         >
-          <MessageCircle className="w-6 h-6" />
+          <WhatsAppLogo className="w-7 h-7" />
         </a>
       </aside>
 
       {/* MOBILE FLOATING WHATSAPP BUTTON: fijo sobre la barra de navegación */}
       <a
         aria-label="¿Dudas con tu talla o pedido? Escríbenos por WhatsApp"
-        href={buildWhatsAppUrl('Hola Store Champions, deseo asesoría con unos tenis.')}
+        href={buildWhatsAppUrl('Hola Store Champions, deseo asesoría con unos tenis.', WHATSAPP_VENTAS)}
         target="_blank"
         rel="noopener noreferrer"
-        className="md:hidden fixed right-4 z-40 w-13 h-13 rounded-full bg-badge-new text-on-primary flex items-center justify-center shadow-xl ring-4 ring-surface/80 active:scale-95 transition-transform"
+        className="md:hidden fixed right-4 z-40 w-13 h-13 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xl ring-4 ring-surface/80 active:scale-95 transition-transform"
         style={{ bottom: 'calc(3.5rem + 0.875rem + env(safe-area-inset-bottom))' }}
       >
-        <MessageCircle className="w-6 h-6" />
+        <WhatsAppLogo className="w-7 h-7" />
       </a>
 
       {/* MOBILE BOTTOM NAVIGATION BAR (5 tabs) */}
