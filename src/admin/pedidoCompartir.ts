@@ -334,18 +334,33 @@ export function despachoTexto(p: AdminPedido, tipo: TipoDespacho): string {
   if (tipo === 'pagamos') {
     l.push(nombre.toUpperCase());
     if (p.document) l.push(`CC ${p.document}`);
-  } else {
-    l.push(nombre);
-    if (p.document) l.push(p.document);
+    if (tel) l.push(tel);
+    l.push(p.address);
+    l.push(p.city);
+    if (correo) l.push(correo);
+    l.push('CAJA DETAL');
+    l.push('PAGAMOS ENVÍO❌🚨');
+    l.push('INTERRAPIDISIMO');
+    l.push('INTERRAPIDISIMO');
+    return l.join('\n');
   }
-  if (tel) l.push(tel);
-  l.push(p.address);
-  l.push(p.city);
-  if (correo) l.push(correo);
+  // Contra entrega: la transportadora cobra al cliente en la ciudad de destino
+  const cobrar = p.paymentMethod === 'Separado' ? p.balance ?? p.total : p.total;
+  l.push(`Nombre: ${nombre}`);
+  if (p.document) l.push(`Cédula: ${p.document}`);
+  if (tel) l.push(`Teléfono: ${tel}`);
+  l.push(`Dirección: ${p.address}`);
+  l.push(`Ciudad: ${p.city}`);
+  if (correo) l.push(`Correo: ${correo}`);
   l.push('CAJA DETAL');
-  l.push(tipo === 'pagamos' ? 'PAGAMOS ENVÍO❌🚨' : 'CONTRAENTREGA EL ENVÍO 💵💵');
   l.push('INTERRAPIDISIMO');
-  l.push('INTERRAPIDISIMO');
+  l.push('');
+  l.push('🤝💵🚚CONTRA ENTREGA🚚💵🤝');
+  l.push('🤝💵🚚CONTRA ENTREGA🚚💵🤝');
+  l.push('IMPRIMIR 🖥️🖨️');
+  l.push('IMPRIMIR 🖥️🖨️');
+  l.push('EMPRESA COBRA EN LA CIUDAD DE DESTINO');
+  l.push(`COBRAR: ${cobrar.toLocaleString('es-CO')}`);
   return l.join('\n');
 }
 
