@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Loader2, ShieldCheck, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, UserPlus } from 'lucide-react';
 import { Admin, adminApi, useDatos } from '../api';
 import { PageHeader, Spinner, btnGhost, btnPrimary, card, input, label, useConfirm, useToast } from '../ui';
 
@@ -25,6 +25,27 @@ export function Equipo({ email: miCorreo, dueno }: { email: string; dueno: boole
       toast(r.existia ? `${r.admin.email} ya tenía cuenta: ahora es administrador` : `${r.admin.email} ya puede entrar al panel`);
       setNuevo({ email: '', nombre: '', password: '' });
       setVerPw(false);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Contraseña nueva para un administrador que no puede entrar
+  const [claveDe, setClaveDe] = useState<Admin | null>(null);
+  const [clave, setClave] = useState('');
+  const [verClave, setVerClave] = useState(false);
+  const guardarClave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!claveDe) return;
+    setBusy(true);
+    try {
+      await adminApi.cambiarClaveAdmin(claveDe.id, clave);
+      toast(`Listo: ${claveDe.email} ya puede entrar con la contraseña nueva`);
+      setClaveDe(null);
+      setClave('');
+      setVerClave(false);
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -78,14 +99,67 @@ export function Equipo({ email: miCorreo, dueno }: { email: string; dueno: boole
               </span>
             ) : (
               dueno && (
-                <button onClick={() => quitar(a)} className={`${btnGhost} text-primary`}>
-                  Quitar
-                </button>
+                <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                  <button
+                    onClick={() => {
+                      setClaveDe(a);
+                      setClave('');
+                    }}
+                    className={btnGhost}
+                    title="Ponerle una contraseña nueva"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span className="hidden sm:inline">Contraseña</span>
+                  </button>
+                  <button onClick={() => quitar(a)} className={`${btnGhost} text-primary`}>
+                    Quitar
+                  </button>
+                </div>
               )
             )}
           </li>
         ))}
       </ul>
+
+      {claveDe && (
+        <form onSubmit={guardarClave} className={`${card} mt-4 flex flex-col gap-3 p-4`}>
+          <p className="font-semibold">Contraseña nueva para {claveDe.nombre || claveDe.email}</p>
+          <p className="text-[13px] text-secondary">
+            Úsalo si no puede entrar. Entra con su correo ({claveDe.email}) y esta contraseña; puede cambiarla después en
+            Mi cuenta → Seguridad.
+          </p>
+          <div className="relative">
+            <input
+              type={verClave ? 'text' : 'password'}
+              value={clave}
+              onChange={(e) => setClave(e.target.value)}
+              minLength={8}
+              required
+              autoComplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+              className={`${input} pr-11`}
+              aria-label="Contraseña nueva"
+            />
+            <button
+              type="button"
+              onClick={() => setVerClave((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-secondary"
+              aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            >
+              {verClave ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setClaveDe(null)} className={btnGhost}>
+              Cancelar
+            </button>
+            <button type="submit" disabled={busy} className={btnPrimary}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+              Guardar contraseña
+            </button>
+          </div>
+        </form>
+      )}
 
       {dueno ? (
         <form onSubmit={agregar} className={`${card} mt-6 p-5`}>

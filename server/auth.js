@@ -445,6 +445,25 @@ adminAuthRouter.post('/equipo', verificarAdmin, soloDueno, async (req, res, next
   }
 });
 
+/** El dueño le pone una contraseña nueva a otro administrador (si la olvidó o no puede entrar). */
+adminAuthRouter.put('/equipo/:id/password', verificarAdmin, soloDueno, async (req, res, next) => {
+  try {
+    const password = String(req.body?.password || '');
+    if (password.length < MIN_PASSWORD || password.length > 200) {
+      return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres` });
+    }
+    const [rows] = await pool.query('SELECT id, email, rol FROM usuarios WHERE id = ?', [Number(req.params.id)]);
+    const u = rows[0];
+    if (!u || u.rol !== 'admin') return res.status(404).json({ error: 'No es administrador' });
+    if (u.email === ownerEmail()) return res.status(400).json({ error: 'La contraseña del dueño se cambia en Hostinger (ADMIN_PASSWORD)' });
+    // El sello de la contraseña va en la sesión: las sesiones abiertas con la clave anterior se cierran solas
+    await pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [await hashPassword(password), u.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+});
+
 /** Quita el acceso de administrador (la cuenta queda como cliente; no se borra nada). */
 adminAuthRouter.delete('/equipo/:id', verificarAdmin, soloDueno, async (req, res, next) => {
   try {

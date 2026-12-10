@@ -72,6 +72,8 @@ export const adminApi = {
     request<{ admin: Admin; existia: boolean }>('/api/admin/equipo', json('POST', data)).finally(() =>
       refrescar('equipo', 'clientes', 'resumen')
     ),
+  cambiarClaveAdmin: (id: number, password: string) =>
+    request(`/api/admin/equipo/${id}/password`, json('PUT', { password })),
   quitarAdmin: (id: number) =>
     request(`/api/admin/equipo/${id}`, json('DELETE')).finally(() => refrescar('equipo', 'clientes', 'resumen')),
   login: (email: string, password: string) =>
