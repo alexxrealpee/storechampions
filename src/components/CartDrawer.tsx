@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { BANK_ACCOUNTS, COLOMBIAN_DEPARTMENTS } from '../data/catalog';
 import { CartItem, OrderRecord, PaymentMethod } from '../types/store';
-import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor } from '../utils/format';
+import { WHATSAPP_MAYORISTA, WHATSAPP_VENTAS, buildWhatsAppUrl, formatCOP, generateOrderCode, priceFor, variantFor } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 import { useAccount } from '../account/AccountContext';
 
@@ -361,6 +361,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         color: i.color,
         quantity: i.quantity,
         unitPrice: priceFor(i.product, i.size, i.color),
+        image: variantFor(i.product, i.size, i.color)?.image || i.product.image,
+        brand: i.product.brand,
+        sku: i.product.sku,
       })),
       subtotal,
       shippingCost,

@@ -136,6 +136,10 @@ export interface OrderRecord {
     color?: string;
     quantity: number;
     unitPrice: number;
+    /** Foto, marca y SKU del producto al momento de comprar */
+    image?: string;
+    brand?: string;
+    sku?: string;
   }[];
   subtotal: number;
   shippingCost: number;

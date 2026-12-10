@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, MessageCircle, PackageOpen } from 'lucide-react';
+import { ChevronDown, Download, ExternalLink, MessageCircle, PackageOpen, X } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
 import { AdminPedido, adminApi, refrescar, useDatos } from '../api';
@@ -29,8 +29,72 @@ function StepControl({ value, onChange, disabled }: { value: number; onChange: (
   );
 }
 
-function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido, step: number) => Promise<void> }) {
+/** Comprobante ampliado en la misma página (sin abrir otra pestaña) */
+function VisorComprobante({ url, titulo, onClose }: { url: string; titulo: string; onClose: () => void }) {
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulo}
+      className="fixed inset-0 z-[80] flex flex-col bg-black/85 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div className="flex items-center justify-between gap-3 px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
+        <p className="truncate text-sm font-semibold">{titulo}</p>
+        <div className="flex items-center gap-1.5">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 hover:bg-white/20" title="Abrir en otra pestaña">
+            <ExternalLink className="h-4 w-4" />
+          </a>
+          <a href={url} download className="grid h-9 w-9 place-items-center rounded-full bg-white/10 hover:bg-white/20" title="Descargar">
+            <Download className="h-4 w-4" />
+          </a>
+          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 hover:bg-white/20 cursor-pointer" aria-label="Cerrar">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+      <div className={`min-h-0 flex-1 ${zoom ? 'overflow-auto' : 'grid place-items-center overflow-hidden'} p-3`}>
+        <img
+          src={url}
+          alt={titulo}
+          onClick={(e) => {
+            e.stopPropagation();
+            setZoom((z) => !z);
+          }}
+          className={
+            zoom
+              ? 'mx-auto max-w-none w-[180%] sm:w-auto sm:max-w-[200%] cursor-zoom-out rounded-lg'
+              : 'max-h-[calc(100dvh-7rem)] max-w-full object-contain cursor-zoom-in rounded-lg shadow-2xl'
+          }
+        />
+      </div>
+      <p className="pb-3 text-center text-xs text-white/60">Toca la imagen para acercar · Esc o toca afuera para cerrar</p>
+    </div>
+  );
+}
+
+function PedidoRow({
+  p,
+  onEstado,
+  productos,
+}: {
+  p: AdminPedido;
+  onEstado: (p: AdminPedido, step: number) => Promise<void>;
+  productos: Map<string, { image: string; brand: string; sku?: string; name: string }>;
+}) {
   const [open, setOpen] = useState(false);
+  const [verComprobante, setVerComprobante] = useState(false);
   const [busy, setBusy] = useState(false);
   const step = p.statusStep ?? 0;
   const units = p.items.reduce((n, i) => n + i.quantity, 0);
@@ -67,15 +131,43 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
         <div className="grid gap-5 border-t border-border-subtle bg-surface-container-low/50 p-4 lg:grid-cols-[1fr_340px]">
           <div className="flex flex-col gap-4">
             <ul className="divide-y divide-border-subtle rounded-xl bg-white">
-              {p.items.map((i, idx) => (
-                <li key={idx} className="flex justify-between gap-3 px-3.5 py-2.5 text-sm">
-                  <span>
-                    {i.quantity}× {i.name}
-                    <span className="block text-xs text-secondary">Talla {i.size}{i.color ? `, ${i.color}` : ''}</span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatCOP(i.unitPrice * i.quantity)}</span>
-                </li>
-              ))}
+              {p.items.map((i, idx) => {
+                // Pedidos antiguos no guardaban la foto: se toma del catálogo actual
+                const prod = productos.get(i.productId);
+                const foto = i.image || prod?.image;
+                const marca = i.brand || prod?.brand;
+                const sku = i.sku || prod?.sku;
+                return (
+                  <li key={idx} className="flex items-center gap-3 px-3.5 py-3 text-sm">
+                    {foto ? (
+                      <img
+                        src={foto}
+                        alt={i.name}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="h-16 w-16 shrink-0 rounded-lg border border-black/10 object-cover sm:h-20 sm:w-20"
+                      />
+                    ) : (
+                      <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-surface-container text-secondary sm:h-20 sm:w-20">
+                        <PackageOpen className="h-5 w-5" />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      {marca && <p className="text-[11px] font-semibold uppercase tracking-wide text-secondary">{marca}</p>}
+                      <p className="font-semibold leading-snug">{i.name}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5 text-[12px]">
+                        <span className="rounded-md bg-on-surface px-2 py-0.5 font-bold text-white">Talla {i.size}</span>
+                        {i.color && <span className="rounded-md bg-surface-container px-2 py-0.5 font-semibold">{i.color}</span>}
+                        <span className="rounded-md bg-surface-container px-2 py-0.5 font-semibold">Cantidad: {i.quantity}</span>
+                      </div>
+                      <p className="mt-1 text-[12px] text-secondary">
+                        {formatCOP(i.unitPrice)} c/u{sku ? ` · ${sku}` : ''}
+                      </p>
+                    </div>
+                    <span className="shrink-0 self-start font-semibold tabular-nums">{formatCOP(i.unitPrice * i.quantity)}</span>
+                  </li>
+                );
+              })}
               <li className="flex justify-between px-3.5 py-2.5 text-sm">
                 <span className="text-secondary">Envío</span>
                 <span className="tabular-nums">{p.shippingCost ? formatCOP(p.shippingCost) : 'Gratis'}</span>
@@ -154,10 +246,26 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
                 <>
                   <dt className="text-secondary">Comprobante</dt>
                   <dd>
-                    <a href={p.receiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold underline">
-                      <img src={p.receiptUrl} alt="" className="h-12 w-12 rounded-lg object-cover border border-black/10" loading="lazy" />
-                      Ver comprobante
-                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setVerComprobante(true)}
+                      className="group/comp flex flex-col items-start gap-1.5 text-left cursor-zoom-in"
+                    >
+                      <img
+                        src={p.receiptUrl}
+                        alt="Comprobante de pago"
+                        loading="lazy"
+                        className="h-40 w-32 rounded-lg border border-black/10 object-cover object-top shadow-sm transition group-hover/comp:shadow-md"
+                      />
+                      <span className="text-[13px] font-semibold underline">Ampliar comprobante</span>
+                    </button>
+                    {verComprobante && (
+                      <VisorComprobante
+                        url={p.receiptUrl}
+                        titulo={`Comprobante · ${p.id} · ${nombre}`}
+                        onClose={() => setVerComprobante(false)}
+                      />
+                    )}
                   </dd>
                 </>
               )}
@@ -231,6 +339,12 @@ function VerificarBold({ codigo }: { codigo: string }) {
 
 export function Pedidos() {
   const { data: pedidos, error } = useDatos('pedidos');
+  // Catálogo del panel (ya guardado en memoria): fotos de los productos en pedidos antiguos
+  const { data: listaProductos } = useDatos('productos');
+  const productos = useMemo(
+    () => new Map((listaProductos ?? []).map((x) => [x.id, { image: x.image, brand: x.brand, sku: x.sku, name: x.name }])),
+    [listaProductos]
+  );
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [q, setQ] = useState('');
   const toast = useToast();
@@ -287,7 +401,7 @@ export function Pedidos() {
           ) : (
             <ul className={`${card} divide-y divide-border-subtle overflow-hidden`}>
               {lista.map((p) => (
-                <PedidoRow key={p.pedidoId} p={p} onEstado={onEstado} />
+                <PedidoRow key={p.pedidoId} p={p} onEstado={onEstado} productos={productos} />
               ))}
             </ul>
           )}
