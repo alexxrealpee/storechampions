@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, PackagePlus, Plus, Upload } from 'lucide-react';
+import { Flame, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminProduct, adminApi } from '../api';
@@ -74,6 +74,26 @@ export function Productos({
     try {
       await adminApi.update(p.id, { ...p, isFlashDeal });
       toast(isFlashDeal ? `"${p.name}" ahora sale en Ofertas` : `"${p.name}" ya no sale en Ofertas`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Eliminar un producto (con ventana de confirmación). Ocultarlo es la opción reversible.
+  const eliminar = async (p: AdminProduct) => {
+    const ok = await confirm({
+      title: `¿Eliminar "${p.name}"?`,
+      body: 'Se borra de la tienda y del panel para siempre; esto no se puede deshacer. Si solo quieres que no se vea, mejor apaga el interruptor para ocultarlo.',
+      confirm: 'Eliminar producto',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(`borrar-${p.id}`);
+    try {
+      await adminApi.remove(p.id);
+      toast(`"${p.name}" se eliminó`);
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -166,8 +186,21 @@ export function Productos({
                   return (
                     <li
                       key={p.id}
-                      className={`${card} group flex items-center gap-3 overflow-hidden p-2 pr-3 transition hover:border-on-surface/30 sm:flex-col sm:items-stretch sm:gap-0 sm:p-0`}
+                      className={`${card} group relative flex items-center gap-3 overflow-hidden p-2 pr-3 transition hover:border-on-surface/30 sm:flex-col sm:items-stretch sm:gap-0 sm:p-0`}
                     >
+                      {/* Botón eliminar sobre la foto (esquina inferior derecha) */}
+                      <div className="pointer-events-none absolute z-10 left-2 top-1/2 h-16 w-16 -translate-y-1/2 sm:left-0 sm:top-0 sm:aspect-square sm:h-auto sm:w-full sm:translate-y-0">
+                        <button
+                          type="button"
+                          onClick={() => eliminar(p)}
+                          disabled={busy === `borrar-${p.id}`}
+                          title="Eliminar producto"
+                          aria-label={`Eliminar ${p.name}`}
+                          className="pointer-events-auto absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-white/95 text-secondary shadow-md ring-1 ring-black/10 transition-colors hover:bg-primary-container hover:text-white disabled:opacity-50 cursor-pointer sm:bottom-2 sm:right-2 sm:h-9 sm:w-9"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        </button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => onEdit(p)}
