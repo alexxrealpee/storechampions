@@ -38,7 +38,7 @@ export interface Cliente {
 export type AdminPedido = OrderRecord & {
   pedidoId: number;
   creadoEn: string;
-  cliente: { id: number; nombre: string; email: string; telefono: string };
+  cliente: { id: number | null; nombre: string; email: string; telefono: string; invitado?: boolean };
 };
 
 export interface Resumen {

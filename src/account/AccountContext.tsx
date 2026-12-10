@@ -103,7 +103,11 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       await request('/api/cuenta/password', 'PUT', { actual, nueva });
     },
     saveOrder: async (order) => {
-      if (!user) return;
+      // Sin cuenta también se guarda: el pedido llega al panel del administrador
+      if (!user) {
+        await request('/api/pedidos', 'POST', order);
+        return;
+      }
       await request('/api/cuenta/pedidos', 'POST', order);
       setUser((u) => (u ? { ...u, ciudad: order.city, direccion: order.address, telefono: u.telefono || order.phone } : u));
       loadOrders();

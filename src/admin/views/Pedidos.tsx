@@ -133,7 +133,7 @@ function PedidoRow({ p, onEstado }: { p: AdminPedido; onEstado: (p: AdminPedido,
               <dt className="text-secondary">Teléfono</dt>
               <dd>{p.phone || p.cliente.telefono || 'Sin teléfono'}</dd>
               <dt className="text-secondary">Correo</dt>
-              <dd className="break-all">{p.cliente.email}</dd>
+              <dd className="break-all">{p.cliente.email || 'Compró sin cuenta'}</dd>
               <dt className="text-secondary">Pago</dt>
               <dd>
                 {p.paymentMethod}
@@ -262,12 +262,12 @@ export function Pedidos() {
 
   return (
     <div>
-      <PageHeader title="Pedidos" subtitle={`${pedidos.length} en total, de clientes con cuenta`} />
+      <PageHeader title="Pedidos" subtitle={`${pedidos.length} en total`} />
       {pedidos.length === 0 ? (
         <EmptyState
           icon={PackageOpen}
           title="Todavía no hay pedidos"
-          body="Aquí verás cada pedido hecho por un cliente con cuenta, con su dirección y su estado de envío."
+          body="Aquí verás cada pedido de la tienda, con o sin cuenta del cliente, con su dirección y su estado de envío."
         />
       ) : (
         <>

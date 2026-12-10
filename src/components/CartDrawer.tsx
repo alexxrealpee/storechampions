@@ -142,7 +142,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       if (!r.ok) throw new Error(firma.error || 'No se pudo preparar el pago con Bold.');
       // El total que se cobra es el que calculó el servidor con los precios guardados
       const pedido: OrderRecord = { ...order, total: firma.amount, boldFee: firma.boldFee, paymentStatus: 'PENDIENTE' };
-      if (user) await saveOrder(pedido).catch(() => {});
+      await saveOrder(pedido).catch(() => {});
       localStorage.setItem(BOLD_PENDING_KEY, JSON.stringify(pedido));
       setBoldBusy('Abriendo Bold…');
       await loadBold();
@@ -331,7 +331,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     }
 
     onOrderCreated(newOrder);
-    if (user) saveOrder(newOrder).catch(() => {});
+    saveOrder(newOrder).catch(() => {});
     onClearCart();
     setReceiptUrl('');
     setReceiptPreview('');

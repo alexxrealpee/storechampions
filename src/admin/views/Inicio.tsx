@@ -118,7 +118,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
             body={
               pedidos.length
                 ? 'Todos los pedidos ya van en camino.'
-                : 'Cuando un cliente con cuenta haga un pedido, aparecerá aquí para que lo prepares.'
+                : 'Cuando un cliente haga un pedido, aparecerá aquí para que lo prepares.'
             }
           />
         ) : (

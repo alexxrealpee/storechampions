@@ -55,6 +55,13 @@ export async function initDb() {
       KEY idx_usuario (usuario_id, creado_en)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  // Pedidos de clientes sin cuenta (invitados): usuario_id puede ser NULL
+  try {
+    const [cols] = await pool.query("SHOW COLUMNS FROM pedidos LIKE 'usuario_id'");
+    if (cols?.[0]?.Null === 'NO') await pool.query('ALTER TABLE pedidos MODIFY usuario_id INT UNSIGNED NULL');
+  } catch (e) {
+    console.warn('[db] no se pudo permitir pedidos de invitados:', e.message);
+  }
   // Imágenes externas ya re-subidas a img.linnk.pro (evita duplicarlas al repetir una migración)
   await pool.query(`
     CREATE TABLE IF NOT EXISTS imagenes_migradas (

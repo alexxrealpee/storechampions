@@ -307,55 +307,96 @@ cuentaRouter.get('/pedidos', requireUser, async (req, res, next) => {
 
 const int = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
 
+/** Limpia un pedido que llega del navegador (con o sin cuenta). Devuelve null si no es válido. */
+function buildPedido(o = {}) {
+  const id = str(o.id, 40);
+  const items = Array.isArray(o.items) ? o.items.slice(0, 50) : [];
+  if (!/^[A-Z0-9-]{4,40}$/i.test(id) || !items.length) return null;
+  return {
+    id,
+    createdAt: new Date().toISOString(),
+    customerName: str(o.customerName, 120),
+    document: str(o.document, 20).replace(/[^\dA-Za-z]/g, '') || undefined,
+    phone: str(o.phone, 30),
+    city: str(o.city, 120),
+    department: str(o.department, 60) || undefined,
+    address: str(o.address, 255),
+    paymentMethod: str(o.paymentMethod, 40),
+    courier: str(o.courier, 60),
+    items: items.map((i) => ({
+      productId: str(i?.productId, 80),
+      name: str(i?.name, 200),
+      size: str(i?.size, 10),
+      color: str(i?.color, 40) || undefined,
+      quantity: Math.min(int(i?.quantity), 99),
+      unitPrice: int(i?.unitPrice),
+    })),
+    subtotal: int(o.subtotal),
+    shippingCost: int(o.shippingCost),
+    codFee: int(o.codFee) || undefined,
+    boldFee: int(o.boldFee) || undefined,
+    deposit: int(o.deposit) || undefined,
+    balance: o.paymentMethod === 'Separado' ? int(o.balance) : undefined,
+    reservedUntil: /^\d{4}-\d{2}-\d{2}/.test(str(o.reservedUntil, 30)) ? str(o.reservedUntil, 30) : undefined,
+    paidTo: str(o.paidTo, 80) || undefined,
+    paymentStatus: o.paymentMethod === 'Bold' ? 'PENDIENTE' : undefined,
+    receiptUrl: /^https:\/\/[^\s"'<>]{8,300}$/.test(str(o.receiptUrl, 300)) ? str(o.receiptUrl, 300) : undefined,
+    total: int(o.total),
+    statusStep: 0,
+    estimatedDelivery: str(o.estimatedDelivery, 60),
+  }
+}
+
+async function guardarPedido(pedido, usuarioId) {
+  if (usuarioId) {
+    await pool.query('INSERT IGNORE INTO pedidos (codigo, usuario_id, datos, total) VALUES (?, ?, ?, ?)', [
+      pedido.id, usuarioId, JSON.stringify(pedido), pedido.total,
+    ]);
+  } else {
+    // Sin cuenta: se evita duplicar si el navegador reintenta el mismo pedido
+    const [ya] = await pool.query('SELECT id FROM pedidos WHERE codigo = ? AND usuario_id IS NULL LIMIT 1', [pedido.id]);
+    if (ya?.[0]) return;
+    await pool.query('INSERT INTO pedidos (codigo, usuario_id, datos, total) VALUES (?, NULL, ?, ?)', [
+      pedido.id, JSON.stringify(pedido), pedido.total,
+    ]);
+  }
+}
+
 cuentaRouter.post('/pedidos', requireUser, async (req, res, next) => {
   try {
-    const o = req.body || {};
-    const id = str(o.id, 40);
-    const items = Array.isArray(o.items) ? o.items.slice(0, 50) : [];
-    if (!/^[A-Z0-9-]{4,40}$/i.test(id) || !items.length) {
-      return res.status(400).json({ error: 'Pedido no válido' });
-    }
-    const pedido = {
-      id,
-      createdAt: new Date().toISOString(),
-      customerName: str(o.customerName, 120),
-      document: str(o.document, 20).replace(/[^\dA-Za-z]/g, '') || undefined,
-      phone: str(o.phone, 30),
-      city: str(o.city, 120),
-      department: str(o.department, 60) || undefined,
-      address: str(o.address, 255),
-      paymentMethod: str(o.paymentMethod, 40),
-      courier: str(o.courier, 60),
-      items: items.map((i) => ({
-        productId: str(i?.productId, 80),
-        name: str(i?.name, 200),
-        size: str(i?.size, 10),
-        color: str(i?.color, 40) || undefined,
-        quantity: Math.min(int(i?.quantity), 99),
-        unitPrice: int(i?.unitPrice),
-      })),
-      subtotal: int(o.subtotal),
-      shippingCost: int(o.shippingCost),
-      codFee: int(o.codFee) || undefined,
-      boldFee: int(o.boldFee) || undefined,
-      deposit: int(o.deposit) || undefined,
-      balance: o.paymentMethod === 'Separado' ? int(o.balance) : undefined,
-      reservedUntil: /^\d{4}-\d{2}-\d{2}/.test(str(o.reservedUntil, 30)) ? str(o.reservedUntil, 30) : undefined,
-      paidTo: str(o.paidTo, 80) || undefined,
-      paymentStatus: o.paymentMethod === 'Bold' ? 'PENDIENTE' : undefined,
-      receiptUrl: /^https:\/\/[^\s"'<>]{8,300}$/.test(str(o.receiptUrl, 300)) ? str(o.receiptUrl, 300) : undefined,
-      total: int(o.total),
-      statusStep: 0,
-      estimatedDelivery: str(o.estimatedDelivery, 60),
-    };
-    await pool.query('INSERT IGNORE INTO pedidos (codigo, usuario_id, datos, total) VALUES (?, ?, ?, ?)', [
-      id, req.user.id, JSON.stringify(pedido), pedido.total,
-    ]);
+    const pedido = buildPedido(req.body || {});
+    if (!pedido) return res.status(400).json({ error: 'Pedido no válido' });
+    await guardarPedido(pedido, req.user.id);
     // Guarda los datos de envío en el perfil para el próximo pedido
     await pool.query(
       "UPDATE usuarios SET telefono = IF(telefono = '', ?, telefono), ciudad = ?, direccion = ? WHERE id = ?",
       [pedido.phone, pedido.city, pedido.address, req.user.id]
     );
+    res.status(201).json({ pedido });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ---------- Pedidos de clientes sin cuenta ----------
+// Todos los pedidos llegan al panel, aunque el cliente no haya iniciado sesión.
+export const pedidosRouter = express.Router();
+const pedidosPorIp = new Map();
+pedidosRouter.post('/', async (req, res, next) => {
+  try {
+    const user = await loadSessionUser(req).catch(() => null);
+    const pedido = buildPedido(req.body || {});
+    if (!pedido) return res.status(400).json({ error: 'Pedido no válido' });
+    if (!pedido.customerName || !pedido.phone) return res.status(400).json({ error: 'Faltan el nombre o el teléfono' });
+    if (!user) {
+      const ahora = Date.now();
+      const recientes = (pedidosPorIp.get(req.ip) || []).filter((t) => ahora - t < 3600_000);
+      if (recientes.length >= 20) return res.status(429).json({ error: 'Demasiados pedidos seguidos. Escríbenos por WhatsApp.' });
+      recientes.push(ahora);
+      pedidosPorIp.set(req.ip, recientes);
+      if (pedidosPorIp.size > 5000) pedidosPorIp.clear();
+    }
+    await guardarPedido(pedido, user?.id ?? null);
     res.status(201).json({ pedido });
   } catch (e) {
     next(e);
@@ -507,12 +548,17 @@ adminAuthRouter.get('/clientes', verificarAdmin, async (req, res, next) => {
 });
 
 // ---------- Pedidos (administrador) ----------
-const pedidoRow = (r) => ({
-  ...JSON.parse(r.datos),
-  pedidoId: r.id,
-  creadoEn: r.creado_en,
-  cliente: { id: r.usuario_id, nombre: r.nombre, email: r.email, telefono: r.telefono },
-});
+const pedidoRow = (r) => {
+  const datos = JSON.parse(r.datos);
+  return {
+    ...datos,
+    pedidoId: r.id,
+    creadoEn: r.creado_en,
+    cliente: r.usuario_id
+      ? { id: r.usuario_id, nombre: r.nombre, email: r.email, telefono: r.telefono }
+      : { id: null, nombre: datos.customerName || 'Cliente', email: '', telefono: datos.phone || '', invitado: true },
+  };
+};
 
 adminAuthRouter.get('/pedidos', verificarAdmin, async (req, res, next) => {
   try {
@@ -520,7 +566,7 @@ adminAuthRouter.get('/pedidos', verificarAdmin, async (req, res, next) => {
     const entry = await cachedJson('pedidos', 'admin', async () => {
       const [rows] = await pool.query(`
         SELECT p.id, p.usuario_id, p.datos, p.creado_en, u.nombre, u.email, u.telefono
-        FROM pedidos p JOIN usuarios u ON u.id = p.usuario_id
+        FROM pedidos p LEFT JOIN usuarios u ON u.id = p.usuario_id
         ORDER BY p.creado_en DESC LIMIT 500
       `);
       return { pedidos: rows.map(pedidoRow) };
