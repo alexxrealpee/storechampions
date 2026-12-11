@@ -1,5 +1,5 @@
 import { priceFor } from './utils/format';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,8 @@ import { TrustAndFooter } from './components/TrustAndFooter';
 import { UtilityModals } from './components/UtilityModals';
 import { ensureFullCatalog, hasDetail, loadProductDetail, prefetchFullCatalogWhenIdle, useCatalog } from './data/catalogStore';
 import {
+  BRAND_CARDS,
+  GAMA_ALTA_SHOWCASE,
   INITIAL_ORDERS,
   PROMO_FLASH_BG,
   PROMO_WHOLESALE_BG,
@@ -34,6 +36,8 @@ import {
   OrderRecord,
   Product,
 } from './types/store';
+
+const BRAND_KEYS_TIENDA = new Set<BrandKey>([...BRAND_CARDS.map((b) => b.key), ...GAMA_ALTA_SHOWCASE.map((g) => g.key)]);
 import { ResilientImage } from './components/ResilientImage';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'discount';
@@ -225,6 +229,62 @@ export default function App() {
     if (currentPage === 'catalog' || activeModal?.type === 'wishlist') void ensureFullCatalog();
   }, [currentPage, activeModal]);
   useEffect(() => prefetchFullCatalogWhenIdle(), []);
+
+  // ---------- Direcciones propias para Google y para compartir: /producto/:id y /marca/:key ----------
+  const TITULO_INICIO = useRef(document.title);
+  const empujado = useRef(false); // true si abrimos el producto con pushState (cerrar = volver atrás)
+  const abrirProductoDeUrl = (id: string) =>
+    fetch(`/api/productos/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { producto?: Product } | null) => {
+        if (d?.producto) setActiveModal({ type: 'product', product: d.producto });
+        else window.history.replaceState(null, '', '/' + window.location.hash);
+      })
+      .catch(() => undefined);
+  useEffect(() => {
+    const prod = window.location.pathname.match(/^\/producto\/([^/]+)/);
+    if (prod) void abrirProductoDeUrl(decodeURIComponent(prod[1]));
+    const marca = window.location.pathname.match(/^\/marca\/([^/]+)/);
+    if (marca) {
+      const key = decodeURIComponent(marca[1]) as BrandKey;
+      if (BRAND_KEYS_TIENDA.has(key)) handleSelectBrand(key);
+    }
+    const onPop = () => {
+      const m = window.location.pathname.match(/^\/producto\/([^/]+)/);
+      empujado.current = false;
+      if (m) void abrirProductoDeUrl(decodeURIComponent(m[1]));
+      else setActiveModal((cur) => (cur?.type === 'product' ? null : cur));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const enProducto = window.location.pathname.startsWith('/producto/');
+    if (activeModal?.type === 'product') {
+      const p = activeModal.product;
+      const destino = `/producto/${encodeURIComponent(p.id)}`;
+      if (window.location.pathname !== destino) {
+        if (window.location.pathname.startsWith('/producto/')) {
+          window.history.replaceState(null, '', destino + window.location.hash); // de un producto a otro
+        } else {
+          window.history.pushState(null, '', destino + window.location.hash);
+          empujado.current = true;
+        }
+      }
+      document.title = `${p.name} | Store Champions`;
+    } else if (enProducto) {
+      document.title = TITULO_INICIO.current;
+      if (empujado.current) {
+        empujado.current = false;
+        window.history.back();
+      } else {
+        window.history.replaceState(null, '', '/' + window.location.hash);
+      }
+    } else if (activeModal === null) {
+      document.title = TITULO_INICIO.current;
+    }
+  }, [activeModal]);
 
   const resetAllFilters = () => {
     setActiveCategory('todos');

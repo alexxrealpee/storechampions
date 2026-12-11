@@ -1,7 +1,7 @@
 // Validación y normalización de productos (panel, importación del catálogo y WooCommerce)
 
 export const BRAND_KEYS = new Set([
-  'nike', 'adidas', 'nb', 'jordan', 'on-cloud', 'bape', 'puma', 'asics', 'vans', 'salomon',
+  'nike', 'adidas', 'nb', 'jordan', 'on-cloud', 'bape', 'puma', 'asics', 'vans', 'onitsuka-tiger', 'saucony', 'salomon',
   'dg', 'lv', 'off-white', 'hugo-boss', 'golden-goose', 'versace', 'balenciaga', 'gucci',
   'dior', 'streetwear',
 ]);

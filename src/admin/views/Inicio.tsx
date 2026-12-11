@@ -50,7 +50,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
 
   const porAtender = pedidos
     .filter((p) => (p.statusStep ?? 0) < 3)
-    .sort((a, b) => (a.statusStep ?? 0) - (b.statusStep ?? 0) || +new Date(a.creadoEn) - +new Date(b.creadoEn));
+    .sort((a, b) => +new Date(b.creadoEn) - +new Date(a.creadoEn));
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
 
@@ -102,7 +102,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
         <div className="mb-3 flex items-end justify-between">
           <div>
             <h2 className="font-display text-lg font-bold">Por atender</h2>
-            <p className="text-[13px] text-secondary">Los más antiguos primero. Avanza cada pedido cuando cambie de etapa.</p>
+            <p className="text-[13px] text-secondary">Los más nuevos arriba. Avanza cada pedido cuando cambie de etapa.</p>
           </div>
           {pedidos.length > 0 && (
             <button onClick={() => onGo('pedidos')} className="hidden text-sm font-semibold text-primary-container hover:underline sm:block cursor-pointer">

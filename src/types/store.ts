@@ -17,6 +17,8 @@ export type BrandKey =
   | 'puma'
   | 'asics'
   | 'vans'
+  | 'onitsuka-tiger'
+  | 'saucony'
   | 'salomon'
   | 'dg'
   | 'lv'

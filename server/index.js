@@ -6,6 +6,7 @@ import 'dotenv/config';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { seoRoutes } from './seo.js';
 import express from 'express';
 import multer from 'multer';
 import { pool, initDb, rowToProduct } from './db.js';
@@ -413,6 +414,7 @@ if (fs.existsSync(DIST)) {
       },
     })
   );
+  seoRoutes(app, { distDir: DIST, activeProducts });
   app.get('*', (_req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.sendFile(path.join(DIST, 'index.html'));

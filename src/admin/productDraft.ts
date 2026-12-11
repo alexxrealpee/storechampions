@@ -7,6 +7,9 @@ export const BRAND_OPTIONS: { key: BrandKey; name: string }[] = (() => {
   const map = new Map<BrandKey, string>();
   for (const b of BRAND_CARDS) map.set(b.key, b.name);
   for (const g of GAMA_ALTA_SHOWCASE) if (!map.has(g.key)) map.set(g.key, g.name);
+  // En el panel, nombres completos
+  map.set('nb', 'New Balance');
+  map.set('on-cloud', 'On Cloud');
   map.set('streetwear', 'Streetwear');
   return [...map].map(([key, name]) => ({ key, name }));
 })();

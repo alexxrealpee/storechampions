@@ -68,6 +68,8 @@ const BRAND_ALIASES = [
   ['on-cloud', ['on cloud', 'oncloud', 'on running', 'cloudmonster']],
   ['bape', ['bape', 'a bathing ape']],
   ['puma', ['puma']],
+  ['onitsuka-tiger', ['onitsuka tiger', 'onitsuka', 'mexico 66']],
+  ['saucony', ['saucony']],
   ['asics', ['asics', 'gel-kayano', 'gel kayano']],
   ['vans', ['vans']],
   ['salomon', ['salomon']],
@@ -83,7 +85,7 @@ const BRAND_ALIASES = [
 ];
 const BRAND_NAMES = {
   nike: 'Nike', jordan: 'Jordan', adidas: 'Adidas', nb: 'New Balance', 'on-cloud': 'On Cloud', bape: 'Bape', puma: 'Puma',
-  asics: 'Asics', vans: 'Vans', salomon: 'Salomon', dg: 'D&G', lv: 'Louis Vuitton', 'off-white': 'Off-White',
+  asics: 'Asics', vans: 'Vans', 'onitsuka-tiger': 'Onitsuka Tiger', saucony: 'Saucony', salomon: 'Salomon', dg: 'D&G', lv: 'Louis Vuitton', 'off-white': 'Off-White',
   'hugo-boss': 'Hugo Boss', 'golden-goose': 'Golden Goose', versace: 'Versace', balenciaga: 'Balenciaga', gucci: 'Gucci', dior: 'Dior',
 };
 function matchBrand(text) {

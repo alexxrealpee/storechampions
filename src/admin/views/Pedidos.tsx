@@ -483,7 +483,7 @@ export function Pedidos() {
       if (filtro !== 'todos' && String(p.statusStep ?? 0) !== filtro) return false;
       if (!t) return true;
       return [p.id, p.customerName, p.cliente.nombre, p.cliente.email, p.city, p.phone, p.document].some((v) => v?.toLowerCase().includes(t));
-    });
+    }).sort((a, b) => +new Date(b.creadoEn) - +new Date(a.creadoEn)); // el más nuevo arriba
   }, [pedidos, filtro, q]);
 
   const onEstado = async (p: AdminPedido, step: number) => {

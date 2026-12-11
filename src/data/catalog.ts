@@ -22,6 +22,8 @@ export const BRAND_CARDS: BrandCardItem[] = [
   { key: 'puma', name: 'Puma', modelsLabel: '45 MODELOS' },
   { key: 'asics', name: 'Asics', modelsLabel: '5 MODELOS' },
   { key: 'vans', name: 'Vans', modelsLabel: '6 MODELOS' },
+  { key: 'onitsuka-tiger', name: 'Onitsuka Tiger', modelsLabel: 'NUEVA MARCA' },
+  { key: 'saucony', name: 'Saucony', modelsLabel: 'NUEVA MARCA' },
   { key: 'salomon', name: 'Salomon', modelsLabel: 'PRÓXIMAMENTE', comingSoon: true },
   { key: 'dg', name: 'D&G', modelsLabel: '1 MODELO' },
   { key: 'lv', name: 'LV', modelsLabel: '10 MODELOS' },

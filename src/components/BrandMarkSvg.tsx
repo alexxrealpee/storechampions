@@ -111,9 +111,15 @@ export const BrandMarkSvg: React.FC<BrandMarkSvgProps> = ({ brandKey, className 
     );
   }
 
+  const TEXT_MARKS: Partial<Record<BrandKey, string>> = { 'onitsuka-tiger': 'Onitsuka Tiger', saucony: 'SAUCONY' };
+  const texto = TEXT_MARKS[brandKey];
   return (
-    <span className={`font-display font-extrabold text-lg uppercase text-[#111111] ${className}`}>
-      {brandKey}
+    <span
+      className={`font-display font-extrabold uppercase text-[#111111] leading-none text-center ${
+        brandKey === 'onitsuka-tiger' ? 'text-[11px] sm:text-sm tracking-tight' : 'text-sm sm:text-lg tracking-wide'
+      } ${className}`}
+    >
+      {texto ?? brandKey}
     </span>
   );
 };
