@@ -122,6 +122,7 @@ export function OrderProgress({ step }: { step: number }) {
 // ---------- Tarjeta de pedido ----------
 function OrderCard({ order }: { order: OrderRecord }) {
   const [open, setOpen] = useState(false);
+  const cancelado = order.statusStep === 4;
   const step = Math.min(Math.max(order.statusStep ?? 0, 0), 3);
   const units = order.items.reduce((n, i) => n + i.quantity, 0);
   const thumbs = order.items.slice(0, 3).map((i) => ({
@@ -160,8 +161,16 @@ function OrderCard({ order }: { order: OrderRecord }) {
           </div>
         </div>
 
-        <OrderProgress step={step} />
-        <p className="text-[13px] text-on-surface-variant -mt-1">{STEP_HINT[step]}</p>
+        {cancelado ? (
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-700 ring-1 ring-inset ring-red-200">
+            Pedido cancelado. Si tienes dudas, escríbenos por WhatsApp.
+          </p>
+        ) : (
+          <>
+            <OrderProgress step={step} />
+            <p className="text-[13px] text-on-surface-variant -mt-1">{STEP_HINT[step]}</p>
+          </>
+        )}
       </div>
 
       <button

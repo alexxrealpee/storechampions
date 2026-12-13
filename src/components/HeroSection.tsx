@@ -12,7 +12,7 @@ import {
   User,
   BadgeCheck,
 } from 'lucide-react';
-import { HERO_DESKTOP_IMAGE, HERO_MOBILE_IMAGE } from '../data/catalog';
+import { heroActual } from '../data/catalog';
 import { buildWhatsAppUrl, WHATSAPP_VENTAS } from '../utils/format';
 import { ResilientImage } from './ResilientImage';
 
@@ -96,7 +96,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       <section className="hidden md:block max-w-7xl mx-auto px-6 py-6 w-full">
         <div className="relative w-full rounded-2xl overflow-hidden bg-[#f6f5f2] text-[#111111] shadow-lg border border-border-subtle min-h-[490px] flex items-center">
           <ResilientImage
-            src={HERO_DESKTOP_IMAGE}
+            src={heroActual()}
             loading="eager"
             fetchPriority="high"
             alt="Zapatillas exclusivas Store Champions Colombia"
@@ -190,7 +190,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="w-full rounded-2xl overflow-hidden shadow-lg border border-border-subtle bg-[#f6f5f2] text-[#111111] flex flex-col">
           <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#f6f5f2]">
             <ResilientImage
-              src={HERO_MOBILE_IMAGE}
+              src={heroActual()}
             loading="eager"
             fetchPriority="high"
               alt="Zapatillas exclusivas Store Champions Colombia"

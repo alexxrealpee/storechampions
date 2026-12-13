@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, MessageCircle, PackageOpen, Upload } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
+import { EtiquetaEstado } from '../estados';
+import { FotoPortada } from './FotoPortada';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminPedido, adminApi, useDatos } from '../api';
 import { EmptyState, Spinner, btnDark, btnGhost, btnPrimary, card, fechaCorta, useConfirm, useToast, waLink } from '../ui';
@@ -128,7 +130,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
               const units = p.items.reduce((n, i) => n + i.quantity, 0);
               const wa = waLink(p.phone || p.cliente.telefono, `Hola ${p.customerName || p.cliente.nombre}, te escribimos de Store Champions por tu pedido ${p.id}.`);
               return (
-                <li key={p.pedidoId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <li key={p.pedidoId} className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center ${step === 0 ? 'border-l-4 border-emerald-500 bg-emerald-50 pl-3' : ''}`}>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">
                       {p.customerName || p.cliente.nombre}
@@ -138,7 +140,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
                       {units} {units === 1 ? 'par' : 'pares'}, {formatCOP(p.total)}, {fechaCorta(p.creadoEn)}
                     </p>
                   </div>
-                  <span className="w-fit rounded-full bg-surface-container px-2.5 py-1 text-xs font-bold">{ORDER_STEPS[step]}</span>
+                  <EtiquetaEstado step={step} className="w-fit" />
                   <div className="flex gap-2">
                     {wa && (
                       <a href={wa} target="_blank" rel="noreferrer" className={`${btnGhost} px-3`} aria-label="Escribir por WhatsApp">
@@ -155,6 +157,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
           </ul>
         )}
       </section>
+      <FotoPortada />
     </div>
   );
 }

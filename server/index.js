@@ -40,7 +40,7 @@ function invalidar(req) {
   const u = req.originalUrl;
   if (SIN_CAMBIOS.test(u)) return; // entrar, salir o subir fotos no cambia datos del panel ni del catálogo
   const grupos = ['panel'];
-  if (u.startsWith('/api/admin/productos') || u.startsWith('/api/importar')) grupos.push('productos');
+  if (u.startsWith('/api/admin/productos') || u.startsWith('/api/importar') || u.startsWith('/api/admin/ajustes')) grupos.push('productos');
   if (u.startsWith('/api/admin/pedidos') || u.startsWith('/api/cuenta/pedidos') || u.startsWith('/api/pedidos')) grupos.push('pedidos');
   invalidate(...grupos);
 }
@@ -144,6 +144,48 @@ app.get('/api/productos', async (req, res) => {
   } catch (e) {
     console.error('[GET /api/productos]', e.message);
     res.status(500).json({ error: 'No se pudieron cargar los productos' });
+  }
+});
+
+// ---------- Ajustes de la tienda (foto principal de la portada) ----------
+// Se guardan en la tabla "ajustes"; se leen con la caché de productos (cambian junto con la portada)
+const AJUSTES_PERMITIDOS = ['heroImagen'];
+async function leerAjustesPlano() {
+  const entry = await cachedJson('productos', 'ajustes', async () => {
+    try {
+      const [rows] = await pool.query('SELECT clave, valor FROM ajustes');
+      return Object.fromEntries(rows.map((r) => [r.clave, JSON.parse(r.valor)]));
+    } catch {
+      return {};
+    }
+  });
+  return JSON.parse(entry.body);
+}
+app.get('/api/admin/ajustes', verificarAdmin, async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(await leerAjustesPlano());
+});
+app.put('/api/admin/ajustes', verificarAdmin, async (req, res) => {
+  try {
+    for (const clave of AJUSTES_PERMITIDOS) {
+      if (!(clave in (req.body || {}))) continue;
+      const v = req.body[clave];
+      if (v === null || v === '') {
+        await pool.query('DELETE FROM ajustes WHERE clave = ?', [clave]);
+        continue;
+      }
+      if (typeof v !== 'string' || !/^(https:\/\/|\/assets\/)[^\s"'<>]{4,600}$/.test(v)) {
+        return res.status(400).json({ error: 'La foto no es válida' });
+      }
+      await pool.query(
+        'INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)',
+        [clave, JSON.stringify(v)]
+      );
+    }
+    invalidate('productos');
+    res.json(await leerAjustesPlano());
+  } catch (e) {
+    console.error('[PUT /api/admin/ajustes]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar' });
   }
 });
 
@@ -425,7 +467,7 @@ if (fs.existsSync(DIST)) {
       },
     })
   );
-  seoRoutes(app, { distDir: DIST, activeProducts });
+  seoRoutes(app, { distDir: DIST, activeProducts, leerAjustes: leerAjustesPlano });
   app.get('*', (_req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.sendFile(path.join(DIST, 'index.html'));

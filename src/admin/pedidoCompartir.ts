@@ -1,6 +1,6 @@
 // Compartir un pedido por WhatsApp: como texto o como imagen lista para imprimir.
 import { formatCOP } from '../utils/format';
-import { ORDER_STEPS } from '../account/AccountPanel';
+import { nombreEstado } from './estados';
 import type { AdminPedido } from './api';
 
 type Extra = Map<string, { image: string; brand: string; sku?: string; name: string }>;
@@ -32,7 +32,7 @@ export function pedidoTexto(p: AdminPedido, extra: Extra): string {
   const t: string[] = [];
   t.push(`*STORE CHAMPIONS · Pedido ${p.id}*`);
   t.push(`Fecha: ${fecha(p.creadoEn || p.createdAt)}`);
-  t.push(`Estado: ${ORDER_STEPS[p.statusStep ?? 0]}`);
+  t.push(`Estado: ${nombreEstado(p.statusStep)}`);
   t.push('');
   t.push('*Cliente*');
   t.push(`Nombre: ${nombre}`);
@@ -141,7 +141,7 @@ export async function pedidoImagen(p: AdminPedido, extra: Extra): Promise<Blob> 
   ctx.font = `800 40px ${FONT}`;
   ctx.fillText('PEDIDO', W - M, 82);
   ctx.font = `600 28px ${FONT}`;
-  ctx.fillText(ORDER_STEPS[p.statusStep ?? 0], W - M, 126);
+  ctx.fillText(nombreEstado(p.statusStep), W - M, 126);
   ctx.textAlign = 'left';
 
   let y = 240;

@@ -60,11 +60,21 @@ export interface Admin {
 export const adminApi = {
   resumen: () => request<Resumen>('/api/admin/resumen'),
   pedidos: () => request<{ pedidos: AdminPedido[] }>('/api/admin/pedidos'),
+  eliminarPedido: (pedidoId: number) =>
+    request<{ ok: boolean }>(`/api/admin/pedidos/${pedidoId}`, json('DELETE')).then((r) => {
+      actualizar('pedidos', (l) => l.filter((x) => x.pedidoId !== pedidoId));
+      refrescar('resumen');
+      return r;
+    }),
   setEstado: (pedidoId: number, statusStep: number) =>
     request<{ ok: boolean }>(`/api/admin/pedidos/${pedidoId}/estado`, json('PUT', { statusStep })).then((r) => {
       actualizar('pedidos', (l) => l.map((x) => (x.pedidoId === pedidoId ? { ...x, statusStep } : x)));
+      refrescar('resumen'); // un cancelado deja de contar en las ventas
       return r;
     }),
+  ajustes: () => request<{ heroImagen?: string }>('/api/admin/ajustes'),
+  guardarAjustes: (cambios: { heroImagen: string | null }) =>
+    request<{ heroImagen?: string }>('/api/admin/ajustes', json('PUT', cambios)),
   clientes: () => request<{ clientes: Cliente[] }>('/api/admin/clientes'),
   me: () => request<{ email: string; nombre?: string; dueno: boolean }>('/api/admin/me'),
   equipo: () => request<{ equipo: Admin[] }>('/api/admin/equipo'),

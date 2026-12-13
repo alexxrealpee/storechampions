@@ -62,6 +62,14 @@ export async function initDb() {
   } catch (e) {
     console.warn('[db] no se pudo permitir pedidos de invitados:', e.message);
   }
+  // Ajustes de la tienda editables desde el panel (ej. la foto principal de la portada)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ajustes (
+      clave VARCHAR(60) NOT NULL PRIMARY KEY,
+      valor TEXT NOT NULL,
+      actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
   // Imágenes externas ya re-subidas a img.linnk.pro (evita duplicarlas al repetir una migración)
   await pool.query(`
     CREATE TABLE IF NOT EXISTS imagenes_migradas (

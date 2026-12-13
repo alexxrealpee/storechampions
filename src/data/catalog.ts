@@ -6,6 +6,12 @@ export const HERO_DESKTOP_IMAGE =
 export const HERO_MOBILE_IMAGE =
   '/assets/hero/hero-golden-goose.webp';
 
+/** Foto principal elegida en el panel (el servidor la escribe en la página como window.__SC.hero) */
+export function heroActual(): string {
+  const h = typeof window !== 'undefined' ? (window as unknown as { __SC?: { hero?: string | null } }).__SC?.hero : null;
+  return h || HERO_DESKTOP_IMAGE;
+}
+
 export const PROMO_FLASH_BG =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuA7Cky_c5bJwMuBBB0EPOEXoNGhMbRDOSI4BrrjTR4YXytkgQmg9W2NxZSELkwkVc5w8GsuGU1e_KCUQYCJxwV-gvfCyeUOvXn1t6l24PTfpBOs9oXqyzT2o_A7eXA1lqoJSLwQK4s1QoLpv8yMk2QOce4Y94b3DfaDUOuyYRjjVu5tLOaZgShbhS59vcmo7zUktw7jV6iXh6aagGr_Xt4PenyCCedhqPHkc6vCft8';
 

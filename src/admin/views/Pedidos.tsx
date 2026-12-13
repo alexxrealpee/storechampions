@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Download, ExternalLink, FileText, ImageIcon, Loader2, MessageCircle, PackageOpen, Printer, X } from 'lucide-react';
+import { Ban, ChevronDown, Download, RotateCcw, Trash2, ExternalLink, FileText, ImageIcon, Loader2, MessageCircle, PackageOpen, Printer, X } from 'lucide-react';
 import { TipoDespacho, compartirImagen, descargar, despachoFotos, despachoTexto, enviarDespacho, imprimir, pedidoImagen, pedidoTexto, whatsappTexto } from '../pedidoCompartir';
 import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
 import { AdminPedido, adminApi, refrescar, useDatos } from '../api';
-import { Chips, EmptyState, PageHeader, SearchBox, Spinner, btnGhost, card, fechaCorta, useToast, waLink } from '../ui';
+import { Chips, EmptyState, PageHeader, SearchBox, Spinner, btnGhost, card, fechaCorta, useConfirm, useToast, waLink } from '../ui';
+import { CANCELADO, COLOR_ESTADO, EtiquetaEstado, colorEstado, esCancelado, nombreEstado } from '../estados';
 
-type Filtro = 'todos' | '0' | '1' | '2' | '3';
+type Filtro = 'todos' | '0' | '1' | '2' | '3' | '4';
 
 function StepControl({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
   return (
@@ -20,7 +21,7 @@ function StepControl({ value, onChange, disabled }: { value: number; onChange: (
           disabled={disabled}
           onClick={() => onChange(i)}
           className={`h-9 rounded-lg px-1 text-[12px] font-bold transition cursor-pointer disabled:cursor-wait sm:text-[13px] ${
-            value === i ? 'bg-white text-on-surface shadow-sm' : i < value ? 'text-badge-shipping' : 'text-secondary hover:text-on-surface'
+            value === i ? `${COLOR_ESTADO[i].etiqueta} shadow-sm ring-1 ring-inset` : i < value ? 'text-on-surface' : 'text-secondary hover:text-on-surface'
           }`}
         >
           {s}
@@ -179,6 +180,41 @@ function PedidoRow({
   };
   const [busy, setBusy] = useState(false);
   const step = p.statusStep ?? 0;
+  const confirm = useConfirm();
+  const cancelar = async () => {
+    const ok = await confirm({
+      title: `¿Cancelar el pedido ${p.id}?`,
+      body: 'El cliente lo verá como cancelado en su cuenta y deja de contar en las ventas. Puedes reactivarlo después si fue un error.',
+      confirm: 'Cancelar pedido',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    await onEstado(p, CANCELADO);
+    setBusy(false);
+  };
+  const reactivar = async () => {
+    setBusy(true);
+    await onEstado(p, 0);
+    setBusy(false);
+  };
+  const eliminar = async () => {
+    const ok = await confirm({
+      title: `¿Eliminar el pedido ${p.id}?`,
+      body: `Se borra para siempre del panel y de la cuenta del cliente (${p.customerName || p.cliente.nombre}). Esto no se puede deshacer.`,
+      confirm: 'Eliminar pedido',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await adminApi.eliminarPedido(p.pedidoId);
+      toastFila(`Pedido ${p.id} eliminado`);
+    } catch (e) {
+      toastFila((e as Error).message, 'error');
+      setBusy(false);
+    }
+  };
   const units = p.items.reduce((n, i) => n + i.quantity, 0);
   const nombre = p.customerName || p.cliente.nombre;
   const wa = waLink(p.phone || p.cliente.telefono, `Hola ${nombre}, te escribimos de Store Champions por tu pedido ${p.id}.`);
@@ -189,14 +225,11 @@ function PedidoRow({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 p-4 text-left hover:bg-surface-container-low/60 cursor-pointer"
+        className={`flex w-full items-center gap-3 p-4 text-left cursor-pointer ${colorEstado(step).fila} ${step === 0 ? 'border-l-4 border-emerald-500 pl-3' : ''}`}
       >
-        <span
-          className={`h-2.5 w-2.5 shrink-0 rounded-full ${step === 3 ? 'bg-badge-shipping' : step === 0 ? 'bg-primary-container' : 'bg-amber-500'}`}
-          aria-hidden="true"
-        />
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${colorEstado(step).punto}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{nombre}</p>
+          <p className={`truncate font-semibold ${esCancelado(step) ? 'line-through decoration-red-400' : ''}`}>{nombre}</p>
           <p className="truncate text-[13px] text-secondary">
             <span className="font-mono">{p.id}</span>, {fechaCorta(p.creadoEn)}
           </p>
@@ -205,7 +238,7 @@ function PedidoRow({
           <p className="font-semibold tabular-nums">{formatCOP(p.total)}</p>
           <p className="text-[13px] text-secondary">{units} {units === 1 ? 'par' : 'pares'}</p>
         </div>
-        <span className="hidden w-28 text-right text-[13px] font-bold md:block">{ORDER_STEPS[step]}</span>
+        <EtiquetaEstado step={step} className="shrink-0" />
         <ChevronDown className={`h-4 w-4 shrink-0 text-secondary transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
@@ -360,16 +393,47 @@ function PedidoRow({
             </dl>
             <div>
               <p className="mb-1.5 text-[13px] font-semibold">Estado (el cliente lo ve en su cuenta)</p>
-              <StepControl
-                value={step}
-                disabled={busy}
-                onChange={async (v) => {
-                  if (v === step) return;
-                  setBusy(true);
-                  await onEstado(p, v);
-                  setBusy(false);
-                }}
-              />
+              {esCancelado(step) ? (
+                <div className="flex flex-col gap-2 rounded-xl bg-red-50 p-3 ring-1 ring-inset ring-red-200">
+                  <p className="flex items-center gap-1.5 text-[13px] font-bold text-red-700">
+                    <Ban className="h-4 w-4" /> Pedido cancelado: no cuenta en las ventas
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" disabled={busy} onClick={reactivar} className={`${btnGhost} justify-center`}>
+                      <RotateCcw className="h-4 w-4" /> Reactivar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={eliminar}
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" /> Eliminar pedido
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <StepControl
+                    value={step}
+                    disabled={busy}
+                    onChange={async (v) => {
+                      if (v === step) return;
+                      setBusy(true);
+                      await onEstado(p, v);
+                      setBusy(false);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={cancelar}
+                    className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-red-600 hover:text-red-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Ban className="h-4 w-4" /> Cancelar pedido
+                  </button>
+                </>
+              )}
             </div>
             <div>
               <p className="mb-1.5 text-[13px] font-semibold">Enviar detalles por WhatsApp</p>
@@ -489,7 +553,7 @@ export function Pedidos() {
   const onEstado = async (p: AdminPedido, step: number) => {
     try {
       await adminApi.setEstado(p.pedidoId, step);
-      toast(`Pedido ${p.id}: ${ORDER_STEPS[step]}`);
+      toast(`Pedido ${p.id}: ${nombreEstado(step)}`);
     } catch (e) {
       toast((e as Error).message, 'error');
     }
@@ -516,7 +580,8 @@ export function Pedidos() {
               onChange={setFiltro}
               options={[
                 { key: 'todos', label: 'Todos', count: pedidos.length },
-                ...ORDER_STEPS.map((s, i) => ({ key: String(i) as Filtro, label: s, count: count(i) })),
+                ...ORDER_STEPS.map((s, i) => ({ key: String(i) as Filtro, label: i === 0 ? 'Nuevos' : s, count: count(i) })),
+                { key: '4' as Filtro, label: 'Cancelados', count: count(CANCELADO) },
               ]}
             />
           </div>

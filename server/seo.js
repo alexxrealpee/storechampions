@@ -156,15 +156,30 @@ const listaProductos = (list) =>
     .map((p) => `<li><a href="/producto/${encodeURIComponent(p.id)}">${esc(p.name)}</a> ${cop(p.price)} COP</li>`)
     .join('')}</ul>`;
 
-export function seoRoutes(app, { distDir, activeProducts }) {
+export function seoRoutes(app, { distDir, activeProducts, leerAjustes = async () => ({}) }) {
   let plantilla = null;
   const base = () => (plantilla ??= fs.readFileSync(path.join(distDir, 'index.html'), 'utf8'));
+  // Ajustes del panel (foto principal): se escriben en la página para que la foto correcta cargue desde el inicio
+  const conAjustes = async (html) => {
+    let aj = {};
+    try {
+      aj = (await leerAjustes()) || {};
+    } catch {
+      /* sin ajustes: se usa la foto original */
+    }
+    const hero = typeof aj.heroImagen === 'string' ? aj.heroImagen : '';
+    if (hero) html = html.replace('href="/assets/hero/hero-golden-goose.webp"', `href="${esc(hero)}"`).replace(' type="image/webp" fetchpriority', ' fetchpriority');
+    const datos = JSON.stringify({ hero: hero || null }).replace(/</g, '\\u003c');
+    return html.replace('</head>', `  <script>window.__SC=${datos}</script>\n  </head>`);
+  };
   const render = (seo, cuerpo) =>
-    base()
-      .replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, head(seo))
-      .replace('<div id="root"></div>', `<div id="root">${caja(cuerpo)}</div>`);
+    conAjustes(
+      base()
+        .replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, head(seo))
+        .replace('<div id="root"></div>', `<div id="root">${caja(cuerpo)}</div>`)
+    );
   const enviar = (res, html, status = 200) => {
-    res.status(status).set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(html);
+    Promise.resolve(html).then((h) => res.status(status).set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).send(h));
   };
   const lista = async () => {
     try {
@@ -302,5 +317,11 @@ export function seoRoutes(app, { distDir, activeProducts }) {
         `<p><a href="/">Inicio</a></p><h1>Tenis ${esc(nombre)} en Colombia</h1><p>${esc(description)}</p>${listaProductos(deMarca.slice(0, 200))}${enlacesMarcas()}`
       )
     );
+  });
+
+  // Resto de páginas de la app (panel, etc.): la misma página con los ajustes
+  app.get('*', async (req, res, next) => {
+    if (req.path.startsWith('/api/') || /\.[a-z0-9]{2,5}$/i.test(req.path)) return next();
+    enviar(res, await conAjustes(base()));
   });
 }

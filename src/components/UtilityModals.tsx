@@ -207,6 +207,11 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                     </span>
                   </div>
 
+                  {foundOrder.statusStep === 4 ? (
+                    <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 ring-1 ring-inset ring-red-200">
+                      Este pedido fue cancelado.
+                    </p>
+                  ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     {TRACKING_STEPS.map((label, idx) => {
                       const done = idx <= foundOrder.statusStep;
@@ -234,6 +239,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                       );
                     })}
                   </div>
+                  )}
 
                   <div className="text-xs text-on-surface-variant flex justify-between pt-1">
                     <span>

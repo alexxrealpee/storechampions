@@ -551,6 +551,8 @@ adminAuthRouter.get('/clientes', verificarAdmin, async (req, res, next) => {
 });
 
 // ---------- Pedidos (administrador) ----------
+// Los cancelados (statusStep 4) no cuentan en las ventas
+const NO_CANCELADO = "COALESCE(JSON_EXTRACT(datos, '$.statusStep'), 0) <> 4";
 const pedidoRow = (r) => {
   const datos = JSON.parse(r.datos);
   return {
@@ -583,7 +585,7 @@ adminAuthRouter.get('/pedidos', verificarAdmin, async (req, res, next) => {
 adminAuthRouter.put('/pedidos/:id/estado', verificarAdmin, async (req, res, next) => {
   try {
     const step = Number(req.body?.statusStep);
-    if (!Number.isInteger(step) || step < 0 || step > 3) {
+    if (!Number.isInteger(step) || step < 0 || step > 4) { // 4 = cancelado
       return res.status(400).json({ error: 'Estado no válido' });
     }
     const [rows] = await pool.query('SELECT id, datos FROM pedidos WHERE id = ?', [Number(req.params.id)]);
@@ -591,6 +593,21 @@ adminAuthRouter.put('/pedidos/:id/estado', verificarAdmin, async (req, res, next
     const datos = { ...JSON.parse(rows[0].datos), statusStep: step };
     await pool.query('UPDATE pedidos SET datos = ? WHERE id = ?', [JSON.stringify(datos), rows[0].id]);
     res.json({ ok: true, statusStep: step });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Eliminar un pedido: solo si antes se canceló (así no se borra uno activo por error)
+adminAuthRouter.delete('/pedidos/:id', verificarAdmin, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query('SELECT id, datos FROM pedidos WHERE id = ?', [Number(req.params.id)]);
+    if (!rows[0]) return res.status(404).json({ error: 'Pedido no encontrado' });
+    if (JSON.parse(rows[0].datos).statusStep !== 4) {
+      return res.status(409).json({ error: 'Primero cancela el pedido; solo los cancelados se pueden eliminar' });
+    }
+    await pool.query('DELETE FROM pedidos WHERE id = ?', [rows[0].id]);
+    res.json({ ok: true });
   } catch (e) {
     next(e);
   }
@@ -606,10 +623,10 @@ adminAuthRouter.get('/resumen', verificarAdmin, async (req, res, next) => {
       );
       const [[cli]] = await pool.query("SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'cliente'");
       const [[ped]] = await pool.query(
-        'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos'
+        `SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos WHERE ${NO_CANCELADO}`
       );
       const [[mes]] = await pool.query(
-        'SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos WHERE creado_en >= DATE_SUB(NOW(), INTERVAL 30 DAY)'
+        `SELECT COUNT(*) AS total, COALESCE(SUM(total), 0) AS ventas FROM pedidos WHERE creado_en >= DATE_SUB(NOW(), INTERVAL 30 DAY) AND ${NO_CANCELADO}`
       );
       return {
         productos: { total: Number(prod.total), activos: Number(prod.activos) },
