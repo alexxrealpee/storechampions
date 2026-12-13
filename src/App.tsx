@@ -43,6 +43,7 @@ const UtilityModals = lazy(() => import('./components/UtilityModals').then((m) =
 const BRAND_KEYS_TIENDA = new Set<BrandKey>([...BRAND_CARDS.map((b) => b.key), ...GAMA_ALTA_SHOWCASE.map((g) => g.key)]);
 import { ResilientImage } from './components/ResilientImage';
 import { ReviewsSection } from './components/ReviewsSection';
+import { VideoSection } from './components/VideoSection';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'discount';
 type AppPage = 'home' | 'catalog';
@@ -478,6 +479,9 @@ export default function App() {
                 ))}
               </div>
             </section>
+
+            {/* Video de cliente */}
+            <VideoSection onVerCatalogo={() => navigateToPage('catalog')} />
 
             {/* Reseñas de clientes (capturas subidas en el panel) */}
             <ReviewsSection />
