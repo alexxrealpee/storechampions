@@ -169,7 +169,8 @@ export function seoRoutes(app, { distDir, activeProducts, leerAjustes = async ()
     }
     const hero = typeof aj.heroImagen === 'string' ? aj.heroImagen : '';
     if (hero) html = html.replace('href="/assets/hero/hero-golden-goose.webp"', `href="${esc(hero)}"`).replace(' type="image/webp" fetchpriority', ' fetchpriority');
-    const datos = JSON.stringify({ hero: hero || null }).replace(/</g, '\\u003c');
+    const resenas = Array.isArray(aj.resenas) ? aj.resenas.filter((u) => typeof u === 'string') : [];
+    const datos = JSON.stringify({ hero: hero || null, resenas }).replace(/</g, '\\u003c');
     return html.replace('</head>', `  <script>window.__SC=${datos}</script>\n  </head>`);
   };
   const render = (seo, cuerpo) =>

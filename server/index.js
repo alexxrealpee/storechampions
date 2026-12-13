@@ -149,7 +149,8 @@ app.get('/api/productos', async (req, res) => {
 
 // ---------- Ajustes de la tienda (foto principal de la portada) ----------
 // Se guardan en la tabla "ajustes"; se leen con la caché de productos (cambian junto con la portada)
-const AJUSTES_PERMITIDOS = ['heroImagen'];
+// heroImagen: foto principal · resenas: capturas de reseñas de clientes (lista de URLs, en orden)
+const AJUSTES_PERMITIDOS = ['heroImagen', 'resenas'];
 async function leerAjustesPlano() {
   const entry = await cachedJson('productos', 'ajustes', async () => {
     try {
@@ -166,16 +167,17 @@ app.get('/api/admin/ajustes', verificarAdmin, async (_req, res) => {
 });
 app.put('/api/admin/ajustes', verificarAdmin, async (req, res) => {
   try {
+    const foto = (v) => typeof v === 'string' && /^(https:\/\/|\/assets\/)[^\s"'<>]{4,600}$/.test(v);
     for (const clave of AJUSTES_PERMITIDOS) {
       if (!(clave in (req.body || {}))) continue;
-      const v = req.body[clave];
+      let v = req.body[clave];
+      if (clave === 'resenas' && Array.isArray(v)) v = v.length ? v : null; // lista vacía = sin reseñas
       if (v === null || v === '') {
         await pool.query('DELETE FROM ajustes WHERE clave = ?', [clave]);
         continue;
       }
-      if (typeof v !== 'string' || !/^(https:\/\/|\/assets\/)[^\s"'<>]{4,600}$/.test(v)) {
-        return res.status(400).json({ error: 'La foto no es válida' });
-      }
+      const ok = clave === 'resenas' ? Array.isArray(v) && v.length <= 60 && v.every(foto) : foto(v);
+      if (!ok) return res.status(400).json({ error: 'La foto no es válida' });
       await pool.query(
         'INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)',
         [clave, JSON.stringify(v)]

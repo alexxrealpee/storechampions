@@ -42,6 +42,7 @@ const UtilityModals = lazy(() => import('./components/UtilityModals').then((m) =
 
 const BRAND_KEYS_TIENDA = new Set<BrandKey>([...BRAND_CARDS.map((b) => b.key), ...GAMA_ALTA_SHOWCASE.map((g) => g.key)]);
 import { ResilientImage } from './components/ResilientImage';
+import { ReviewsSection } from './components/ReviewsSection';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'discount';
 type AppPage = 'home' | 'catalog';
@@ -477,6 +478,9 @@ export default function App() {
                 ))}
               </div>
             </section>
+
+            {/* Reseñas de clientes (capturas subidas en el panel) */}
+            <ReviewsSection />
 
             {/* Split Promotional Banners (Desktop 2-col / Mobile Flash Callout) */}
             <section className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full">

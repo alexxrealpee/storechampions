@@ -7,9 +7,16 @@ export const HERO_MOBILE_IMAGE =
   '/assets/hero/hero-golden-goose.webp';
 
 /** Foto principal elegida en el panel (el servidor la escribe en la página como window.__SC.hero) */
+type AjustesPagina = { hero?: string | null; resenas?: string[] };
+const ajustesPagina = (): AjustesPagina =>
+  (typeof window !== 'undefined' ? (window as unknown as { __SC?: AjustesPagina }).__SC : undefined) ?? {};
 export function heroActual(): string {
-  const h = typeof window !== 'undefined' ? (window as unknown as { __SC?: { hero?: string | null } }).__SC?.hero : null;
-  return h || HERO_DESKTOP_IMAGE;
+  return ajustesPagina().hero || HERO_DESKTOP_IMAGE;
+}
+/** Capturas de reseñas de clientes subidas en el panel (en el orden elegido) */
+export function resenasActuales(): string[] {
+  const r = ajustesPagina().resenas;
+  return Array.isArray(r) ? r : [];
 }
 
 export const PROMO_FLASH_BG =

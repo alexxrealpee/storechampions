@@ -72,9 +72,9 @@ export const adminApi = {
       refrescar('resumen'); // un cancelado deja de contar en las ventas
       return r;
     }),
-  ajustes: () => request<{ heroImagen?: string }>('/api/admin/ajustes'),
-  guardarAjustes: (cambios: { heroImagen: string | null }) =>
-    request<{ heroImagen?: string }>('/api/admin/ajustes', json('PUT', cambios)),
+  ajustes: () => request<{ heroImagen?: string; resenas?: string[] }>('/api/admin/ajustes'),
+  guardarAjustes: (cambios: { heroImagen?: string | null; resenas?: string[] }) =>
+    request<{ heroImagen?: string; resenas?: string[] }>('/api/admin/ajustes', json('PUT', cambios)),
   clientes: () => request<{ clientes: Cliente[] }>('/api/admin/clientes'),
   me: () => request<{ email: string; nombre?: string; dueno: boolean }>('/api/admin/me'),
   equipo: () => request<{ equipo: Admin[] }>('/api/admin/equipo'),

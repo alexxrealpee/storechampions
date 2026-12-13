@@ -4,6 +4,7 @@ import { formatCOP } from '../../utils/format';
 import { ORDER_STEPS } from '../../account/AccountPanel';
 import { EtiquetaEstado } from '../estados';
 import { FotoPortada } from './FotoPortada';
+import { ResenasPanel } from './ResenasPanel';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminPedido, adminApi, useDatos } from '../api';
 import { EmptyState, Spinner, btnDark, btnGhost, btnPrimary, card, fechaCorta, useConfirm, useToast, waLink } from '../ui';
@@ -158,6 +159,7 @@ export function Inicio({ email, onGo }: { email: string; onGo: (v: 'pedidos' | '
         )}
       </section>
       <FotoPortada />
+      <ResenasPanel />
     </div>
   );
 }
