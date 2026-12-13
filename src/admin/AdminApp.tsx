@@ -102,7 +102,7 @@ function Login({ onLogin }: { onLogin: (email: string) => void }) {
       </div>
       <div className="flex items-center justify-center bg-surface-bg px-5 py-10">
         <form onSubmit={submit} className="w-full max-w-sm">
-          <img src="/store-champions-logo.png" alt="Store Champions" className="mb-10 h-12 object-contain" />
+          <img src="/store-champions-logo.webp" alt="Store Champions" className="mb-10 h-12 object-contain" />
           <h1 className="font-display text-3xl font-extrabold tracking-tight">Panel de administración</h1>
           <p className="mb-8 mt-1 text-sm text-secondary">Entra con el correo de administrador.</p>
           <label className={label} htmlFor="email">Correo</label>
@@ -183,7 +183,7 @@ function Shell({ email, dueno, onLogout }: { email: string; dueno: boolean; onLo
       {/* Menú lateral (PC) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border-subtle bg-white lg:flex">
         <div className="flex h-20 items-center px-6">
-          <img src="/store-champions-logo.png" alt="Store Champions" className="h-9 object-contain" />
+          <img src="/store-champions-logo.webp" alt="Store Champions" className="h-9 object-contain" />
         </div>
         <nav className="flex flex-1 flex-col gap-1 px-3" aria-label="Secciones del panel">
           {VIEWS.map(({ key, label: text, icon: Icon }) => (
@@ -220,7 +220,7 @@ function Shell({ email, dueno, onLogout }: { email: string; dueno: boolean; onLo
 
       {/* Barra superior (celular) */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border-subtle bg-white/95 px-4 backdrop-blur lg:hidden">
-        <img src="/store-champions-logo.png" alt="Store Champions" className="h-7 object-contain" />
+        <img src="/store-champions-logo.webp" alt="Store Champions" className="h-7 object-contain" />
         <span className="flex-1" />
         <a href="/" className="grid h-10 w-10 place-items-center rounded-full text-secondary hover:bg-surface-container" aria-label="Ver tienda">
           <Store className="h-5 w-5" />

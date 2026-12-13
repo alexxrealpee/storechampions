@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const SITE = (process.env.SITE_URL || 'https://storechampions.com').replace(/\/+$/, '');
 const TEL = '+57 321 729 9890';
-const LOGO = `${SITE}/store-champions-logo.png`;
+const LOGO = `${SITE}/store-champions-logo-600.png`;
 const HERO = `${SITE}/assets/hero/hero-golden-goose.webp`;
 
 const HOME_TITLE = 'Store Champions | Tenis y Sneakers en Colombia con Envío Gratis';
@@ -141,8 +141,12 @@ const migas = (items) => ({
 });
 
 // Resumen en texto dentro de #root (Google lo lee aunque no ejecute JS; React lo reemplaza al cargar)
+// Mientras carga la app se ve solo el logo centrado; el texto para Google queda en la página pero sin mostrarse
+// (es el mismo contenido que la app pinta después, así que no es texto "escondido" para engañar).
 const caja = (inner) =>
-  `<main style="max-width:72rem;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;color:#111">${inner}</main>`;
+  `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff">` +
+  `<img src="/store-champions-logo.webp" alt="Store Champions" width="180" height="58" style="width:180px;height:auto;opacity:.9" /></div>` +
+  `<main style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0">${inner}</main>`;
 const enlacesMarcas = () =>
   `<nav aria-label="Marcas"><h2 style="font-size:16px">Marcas</h2><p>${Object.entries(MARCAS)
     .map(([k, n]) => `<a href="/marca/${k}">Tenis ${esc(n)}</a>`)

@@ -113,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center gap-3 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary-container rounded-lg"
             >
               <img
-                src="/store-champions-logo.png"
+                src="/store-champions-logo.webp"
                 alt="Store Champions Colombia"
                 className="h-9 w-auto object-contain"
               />
@@ -289,7 +289,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Ir al inicio de Store Champions"
           >
             <img
-              src="/store-champions-logo.png"
+              src="/store-champions-logo.webp"
               alt="Store Champions"
               className="h-7 w-auto object-contain"
             />

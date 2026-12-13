@@ -7,6 +7,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { seoRoutes } from './seo.js';
+import compression from 'compression';
 import express from 'express';
 import multer from 'multer';
 import { pool, initDb, rowToProduct } from './db.js';
@@ -28,6 +29,8 @@ if (!authConfigured()) {
 }
 
 const app = express();
+// Comprime HTML, JS, CSS y JSON (≈ 4 veces menos datos; las fotos no se tocan)
+app.use(compression({ threshold: 1024 }));
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // La importación de WooCommerce lleva su propio límite (lotes grandes con descripciones)

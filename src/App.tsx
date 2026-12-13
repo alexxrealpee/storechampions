@@ -1,5 +1,5 @@
 import { priceFor } from './utils/format';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,15 +11,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { BrandsSection } from './components/BrandsSection';
-import { CartDrawer } from './components/CartDrawer';
 import { CatalogGallerySection } from './components/CatalogGallerySection';
 import { GamaAltaShowcase } from './components/GamaAltaShowcase';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { ProductCard } from './components/ProductCard';
-import { ProductDetailModal } from './components/ProductDetailModal';
 import { TrustAndFooter } from './components/TrustAndFooter';
-import { UtilityModals } from './components/UtilityModals';
 import { ensureFullCatalog, hasDetail, loadProductDetail, prefetchFullCatalogWhenIdle, useCatalog } from './data/catalogStore';
 import {
   BRAND_CARDS,
@@ -36,6 +33,12 @@ import {
   OrderRecord,
   Product,
 } from './types/store';
+
+// Ventanas que no se ven al abrir la página: se descargan aparte para que el inicio cargue más rápido
+const cargarDetalle = () => import('./components/ProductDetailModal');
+const ProductDetailModal = lazy(() => cargarDetalle().then((m) => ({ default: m.ProductDetailModal })));
+const CartDrawer = lazy(() => import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })));
+const UtilityModals = lazy(() => import('./components/UtilityModals').then((m) => ({ default: m.UtilityModals })));
 
 const BRAND_KEYS_TIENDA = new Set<BrandKey>([...BRAND_CARDS.map((b) => b.key), ...GAMA_ALTA_SHOWCASE.map((g) => g.key)]);
 import { ResilientImage } from './components/ResilientImage';
@@ -232,6 +235,11 @@ export default function App() {
     if (currentPage === 'catalog' || activeModal?.type === 'wishlist') void ensureFullCatalog();
   }, [currentPage, activeModal]);
   useEffect(() => prefetchFullCatalogWhenIdle(), []);
+  // La ficha de producto se deja lista apenas carga la página (abrir el primer producto es instantáneo)
+  useEffect(() => {
+    const t = window.setTimeout(() => void cargarDetalle(), 1500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // ---------- Direcciones propias para Google y para compartir: /producto/:id y /marca/:key ----------
   const TITULO_INICIO = useRef(document.title);
@@ -687,6 +695,7 @@ export default function App() {
       </main>
 
       {/* Modals & Drawers */}
+      <Suspense fallback={null}>
       {activeModal?.type === 'product' && (
         <ProductDetailModal
           product={activeModal.product}
@@ -723,6 +732,7 @@ export default function App() {
         onRequestOpen={() => setIsCartOpen(true)}
         onTrackOrder={(orderId) => setActiveModal({ type: 'tracking', initialCode: orderId })}
       />
+      </Suspense>
     </div>
   );
 }

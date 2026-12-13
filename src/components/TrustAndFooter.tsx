@@ -205,7 +205,7 @@ export const TrustAndFooter: React.FC<TrustAndFooterProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
             <div className="flex flex-col gap-3">
               <img
-                src="/store-champions-logo.png"
+                src="/store-champions-logo.webp"
                 alt="Store Champions Colombia"
                 className="h-8 w-auto object-contain self-start"
               />
