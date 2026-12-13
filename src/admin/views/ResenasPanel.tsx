@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Loader2, Trash2 } from 'lucide-react';
 import { adminApi, subirImagenes } from '../api';
 import { btnPrimary, card, useConfirm, useToast } from '../ui';
 
@@ -62,6 +62,80 @@ export function ResenasPanel() {
     void guardar(lista, 'Orden de reseñas guardado');
   };
 
+  // ---------- Arrastrar para cambiar la posición (mouse sostenido, o el dedo sobre el ícono ⠿) ----------
+  const [orden, setOrden] = useState<string[] | null>(null); // orden provisional mientras se arrastra
+  const [arrastrando, setArrastrando] = useState<string | null>(null);
+  const ordenRef = useRef<string[] | null>(null);
+  const drag = useRef<{ url: string; x: number; y: number; empezo: boolean; id: number } | null>(null);
+  const fotosRef = useRef(fotos);
+  fotosRef.current = fotos;
+  const ponerOrden = (o: string[] | null) => {
+    ordenRef.current = o;
+    setOrden(o);
+  };
+  const empezar = (url: string) => {
+    if (!drag.current) return;
+    drag.current.empezo = true;
+    ponerOrden([...(fotosRef.current ?? [])]);
+    setArrastrando(url);
+    document.body.style.userSelect = 'none';
+  };
+  const alMover = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.empezo) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+      empezar(d.url);
+    }
+    e.preventDefault();
+    if (e.clientY < 90) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 130) window.scrollBy(0, 14);
+    const sobre = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-resena]')?.dataset.resena;
+    const o = ordenRef.current;
+    if (!sobre || !o || sobre === d.url) return;
+    const de = o.indexOf(d.url);
+    const a = o.indexOf(sobre);
+    if (de < 0 || a < 0) return;
+    const nuevo = [...o];
+    nuevo.splice(de, 1);
+    nuevo.splice(a, 0, d.url);
+    ponerOrden(nuevo);
+  };
+  const noDesplazar = (e: TouchEvent) => {
+    if (drag.current?.empezo) e.preventDefault();
+  };
+  const quitar = () => {
+    window.removeEventListener('pointermove', alMover);
+    window.removeEventListener('pointerup', alSoltar);
+    window.removeEventListener('pointercancel', alSoltar);
+    window.removeEventListener('touchmove', noDesplazar);
+    document.body.style.userSelect = '';
+  };
+  const alSoltar = () => {
+    quitar();
+    const d = drag.current;
+    drag.current = null;
+    setArrastrando(null);
+    const o = ordenRef.current;
+    ponerOrden(null);
+    if (!d?.empezo || !o || o.join('|') === (fotosRef.current ?? []).join('|')) return;
+    setFotos(o); // se ve al instante; luego se guarda
+    void guardar(o, 'Posición de reseñas guardada: así se ven en la tienda');
+  };
+  useEffect(() => quitar, []);
+  /** inmediato = desde el ícono ⠿ (sirve con el dedo); con el mouse, sostener y mover la foto */
+  const alPresionar = (e: React.PointerEvent, url: string, inmediato = false) => {
+    if (ocupado || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!inmediato && e.pointerType !== 'mouse') return;
+    e.preventDefault();
+    drag.current = { url, x: e.clientX, y: e.clientY, empezo: false, id: e.pointerId };
+    if (inmediato) empezar(url);
+    window.addEventListener('pointermove', alMover, { passive: false });
+    window.addEventListener('pointerup', alSoltar);
+    window.addEventListener('pointercancel', alSoltar);
+    window.addEventListener('touchmove', noDesplazar, { passive: false });
+  };
+
   const eliminar = async (i: number) => {
     if (!fotos) return;
     const ok = await confirm({
@@ -101,12 +175,31 @@ export function ResenasPanel() {
           Todavía no hay reseñas. Toca aquí para subir las primeras capturas (puedes elegir varias a la vez).
         </button>
       ) : (
+        <>
+        <p className="-mt-1 text-[12px] text-secondary">
+          Para cambiar la posición, mantén presionada una captura y arrástrala (en celular, desde el ícono ⠿), o usa las flechas.
+        </p>
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          {fotos.map((url, i) => (
-            <li key={url + i} className="flex flex-col gap-1.5">
-              <div className="relative aspect-[9/16] overflow-hidden rounded-xl border border-black/10 bg-surface-container">
-                <img src={url} alt={`Reseña ${i + 1}`} loading="lazy" className="h-full w-full object-cover object-top" />
+          {(orden ?? fotos).map((url, i) => (
+            <li key={url} data-resena={url} className={`flex flex-col gap-1.5 transition-opacity ${arrastrando === url ? 'opacity-60' : ''}`}>
+              <div
+                onPointerDown={(e) => alPresionar(e, url)}
+                className={`relative aspect-[9/16] overflow-hidden rounded-xl border bg-surface-container select-none sm:cursor-grab active:cursor-grabbing ${
+                  arrastrando === url ? 'border-primary-container ring-2 ring-primary-container' : 'border-black/10'
+                }`}
+              >
+                <img src={url} alt={`Reseña ${i + 1}`} loading="lazy" draggable={false} className="pointer-events-none h-full w-full object-cover object-top" />
                 <span className="absolute left-1.5 top-1.5 rounded-full bg-on-surface px-2 py-0.5 text-[11px] font-extrabold text-white tabular-nums">{i + 1}</span>
+                <span
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    alPresionar(e, url, true);
+                  }}
+                  aria-label={`Arrastrar reseña ${i + 1} para cambiar su posición`}
+                  className="absolute right-1.5 top-1.5 grid h-9 w-9 touch-none place-items-center rounded-full bg-white/95 text-on-surface shadow ring-1 ring-black/10 cursor-grab"
+                >
+                  <GripVertical className="h-5 w-5" />
+                </span>
               </div>
               <div className="flex items-center justify-between gap-1">
                 <button type="button" disabled={ocupado || i === 0} onClick={() => mover(i, -1)} aria-label="Mover antes" className="grid h-8 w-8 place-items-center rounded-full border border-black/15 disabled:opacity-30 cursor-pointer">
@@ -122,6 +215,7 @@ export function ResenasPanel() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </section>
   );
