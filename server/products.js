@@ -77,7 +77,12 @@ export function cleanProduct(input, idFromUrl) {
   const badge = str(p.badge, 40);
   if (badge) product.badge = badge;
   if (p.freeShipping) product.freeShipping = true;
-  if (p.isNewArrival) product.isNewArrival = true;
+  if (p.isNewArrival) {
+    product.isNewArrival = true;
+    // Posición dentro de "Modelos nuevos" (se ordena arrastrando en el panel)
+    const nuevoOrden = num(p.nuevoOrden);
+    if (nuevoOrden !== undefined) product.nuevoOrden = nuevoOrden;
+  }
   if (p.isFlashDeal) {
     product.isFlashDeal = true;
     // Posición dentro de "Ofertas activas" (se ordena arrastrando en el panel)

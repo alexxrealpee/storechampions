@@ -113,11 +113,12 @@ async function activeProducts() {
 
 // Ofertas: primero las que tienen posición (arrastradas en el panel), luego el resto en su orden de siempre
 const porOfertaOrden = (a, b) => (a.ofertaOrden ?? 1e9) - (b.ofertaOrden ?? 1e9);
+const porNuevoOrden = (a, b) => (a.nuevoOrden ?? 1e9) - (b.nuevoOrden ?? 1e9);
 
 /** Los mismos 28 productos que muestra la portada: 8 nuevos, 8 en oferta y 12 del catálogo. */
 function homePicks(list) {
   const ok = list.filter((p) => p.inStock !== false);
-  const nuevos = ok.filter((p) => p.isNewArrival).slice(0, 8);
+  const nuevos = ok.filter((p) => p.isNewArrival).sort(porNuevoOrden).slice(0, 8);
   const ofertas = ok.filter((p) => p.isFlashDeal).sort(porOfertaOrden).slice(0, 8);
   const resto = ok.filter((p) => !p.isNewArrival && !p.isFlashDeal).slice(0, 12);
   const ids = new Set();
@@ -232,8 +233,15 @@ app.get('/api/admin/imagen', verificarAdmin, async (req, res) => {
   }
 });
 
-// Orden de la sección "Ofertas activas": recibe los ids en el orden nuevo (arrastrados en el panel)
-app.post('/api/admin/productos/ofertas-orden', verificarAdmin, async (req, res) => {
+// Orden de las secciones de la portada: recibe los ids en el orden nuevo (arrastrados en el panel)
+//   ofertas → "Ofertas activas" (isFlashDeal / ofertaOrden)   nuevos → "Modelos nuevos" (isNewArrival / nuevoOrden)
+const SECCIONES_ORDEN = {
+  ofertas: { marca: 'isFlashDeal', campo: 'ofertaOrden' },
+  nuevos: { marca: 'isNewArrival', campo: 'nuevoOrden' },
+};
+app.post(['/api/admin/productos/ofertas-orden', '/api/admin/productos/orden/:seccion'], verificarAdmin, async (req, res) => {
+  const sec = SECCIONES_ORDEN[req.params.seccion || 'ofertas'];
+  if (!sec) return res.status(404).json({ error: 'Sección desconocida' });
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 500).map((x) => String(x).slice(0, 80)) : [];
   if (!ids.length) return res.status(400).json({ error: 'No llegó el orden' });
   try {
@@ -244,14 +252,14 @@ app.post('/api/admin/productos/ofertas-orden', verificarAdmin, async (req, res) 
       const row = byId.get(id);
       if (!row) continue;
       const datos = JSON.parse(row.datos || '{}');
-      if (!datos.isFlashDeal || datos.ofertaOrden === i) continue;
-      datos.ofertaOrden = i;
+      if (!datos[sec.marca] || datos[sec.campo] === i) continue;
+      datos[sec.campo] = i;
       await pool.query('UPDATE productos SET datos = ? WHERE id = ?', [JSON.stringify(datos), id]);
       cambiados++;
     }
     res.json({ ok: true, cambiados });
   } catch (e) {
-    console.error('[POST /api/admin/productos/ofertas-orden]', e.message);
+    console.error('[POST orden de sección]', e.message);
     res.status(500).json({ error: 'No se pudo guardar el orden' });
   }
 });

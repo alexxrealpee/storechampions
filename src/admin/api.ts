@@ -101,11 +101,12 @@ export const adminApi = {
       refrescar('resumen');
       return r;
     }),
-  /** Guarda el orden de "Ofertas activas" (ids en el orden nuevo) */
-  ordenOfertas: (ids: string[]) =>
-    request<{ ok: boolean }>('/api/admin/productos/ofertas-orden', json('POST', { ids })).then((r) => {
+  /** Guarda el orden de una sección de la portada (ids en el orden nuevo) */
+  ordenSeccion: (seccion: 'ofertas' | 'nuevos', ids: string[]) =>
+    request<{ ok: boolean }>(`/api/admin/productos/orden/${seccion}`, json('POST', { ids })).then((r) => {
       const pos = new Map(ids.map((id, i) => [id, i]));
-      actualizar('productos', (l) => l.map((x) => (pos.has(x.id) ? { ...x, ofertaOrden: pos.get(x.id) } : x)));
+      const campo = seccion === 'ofertas' ? 'ofertaOrden' : 'nuevoOrden';
+      actualizar('productos', (l) => l.map((x) => (pos.has(x.id) ? { ...x, [campo]: pos.get(x.id) } : x)));
       return r;
     }),
   importar: (productos: Product[]) =>

@@ -75,6 +75,8 @@ export interface Product {
   isFlashDeal?: boolean;
   /** Posición en "Ofertas activas" (se ordena arrastrando en el panel) */
   ofertaOrden?: number;
+  /** Posición en "Modelos nuevos" de la portada */
+  nuevoOrden?: number;
   image: string;
   altImage?: string;
   gallery?: string[];

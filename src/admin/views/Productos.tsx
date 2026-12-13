@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, GripVertical, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { Flame, GripVertical, PackagePlus, Plus, Trash2, Upload, Sparkles } from 'lucide-react';
 import { formatCOP } from '../../utils/format';
 import { STATIC_PRODUCTS } from '../../data/remoteCatalog';
 import { AdminProduct, adminApi } from '../api';
 import { Chips, EmptyState, PageHeader, SearchBox, Spinner, Switch, btnGhost, btnPrimary, card, useConfirm, useToast } from '../ui';
 
-type Filtro = 'todos' | 'ofertas' | 'visibles' | 'ocultos' | 'agotados';
+type Filtro = 'todos' | 'nuevos' | 'ofertas' | 'visibles' | 'ocultos' | 'agotados';
 const TANDA = 24;
 
 export function Productos({
@@ -35,15 +35,17 @@ export function Productos({
       if (filtro === 'ocultos' && activo) return false;
       if (filtro === 'agotados' && p.inStock !== false) return false;
       if (filtro === 'ofertas' && !p.isFlashDeal) return false;
+      if (filtro === 'nuevos' && !p.isNewArrival) return false;
       return !t || [p.name, p.brand, p.sku, p.id].some((v) => v?.toLowerCase().includes(t));
     });
     // En Ofertas se muestran en el mismo orden que en la tienda
     if (filtro === 'ofertas') out.sort((a, b) => (a.ofertaOrden ?? 1e9) - (b.ofertaOrden ?? 1e9));
+    if (filtro === 'nuevos') out.sort((a, b) => (a.nuevoOrden ?? 1e9) - (b.nuevoOrden ?? 1e9));
     return out;
   }, [products, q, filtro]);
 
   // ---------- Ordenar ofertas arrastrando (mouse sostenido o dedo sobre el ícono ⠿) ----------
-  const ordenable = filtro === 'ofertas' && !q.trim();
+  const ordenable = (filtro === 'ofertas' || filtro === 'nuevos') && !q.trim();
   const [dragIds, setDragIds] = useState<string[] | null>(null); // orden mientras se arrastra
   const [dragId, setDragId] = useState<string | null>(null);
   const dragStart = useRef<{ id: string; x: number; y: number; started: boolean; pointerId: number } | null>(null);
@@ -114,8 +116,8 @@ export function Productos({
       return;
     }
     try {
-      await adminApi.ordenOfertas(ids);
-      toast('Orden de ofertas guardado: así se ve en la tienda');
+      await adminApi.ordenSeccion(filtro === 'nuevos' ? 'nuevos' : 'ofertas', ids);
+      toast(filtro === 'nuevos' ? 'Orden de Modelos nuevos guardado: así se ve en la tienda' : 'Orden de ofertas guardado: así se ve en la tienda');
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -184,6 +186,20 @@ export function Productos({
     }
   };
 
+  // Modelos nuevos: los marcados salen en "Modelos nuevos" de la portada (los primeros 8 con stock)
+  const toggleNuevo = async (p: AdminProduct) => {
+    const isNewArrival = !p.isNewArrival;
+    setBusy(`nuevo-${p.id}`);
+    try {
+      await adminApi.update(p.id, { ...p, isNewArrival });
+      toast(isNewArrival ? `"${p.name}" ahora sale en Modelos nuevos` : `"${p.name}" ya no sale en Modelos nuevos`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   // Eliminar un producto (con ventana de confirmación). Ocultarlo es la opción reversible.
   const eliminar = async (p: AdminProduct) => {
     const ok = await confirm({
@@ -224,6 +240,7 @@ export function Productos({
   const visibles = products.filter((p) => p.activo !== false).length;
   const agotados = products.filter((p) => p.inStock === false).length;
   const enOfertas = products.filter((p) => p.isFlashDeal).length;
+  const enNuevos = products.filter((p) => p.isNewArrival).length;
 
   return (
     <div>
@@ -262,12 +279,21 @@ export function Productos({
               onChange={setFiltro}
               options={[
                 { key: 'todos', label: 'Todos', count: products.length },
+                { key: 'nuevos', label: 'Modelos nuevos', count: enNuevos },
                 { key: 'ofertas', label: 'En ofertas', count: enOfertas },
                 { key: 'visibles', label: 'Visibles', count: visibles },
                 { key: 'ocultos', label: 'Ocultos', count: products.length - visibles },
                 { key: 'agotados', label: 'Agotados', count: agotados },
               ]}
             />
+            {filtro === 'nuevos' && (
+              <p className="rounded-xl bg-primary-container/5 border border-primary-container/20 px-3.5 py-2.5 text-[13px] leading-snug">
+                <Sparkles className="mr-1 inline h-4 w-4 -translate-y-px text-primary-container" />
+                Estos productos salen en <strong>Modelos nuevos</strong> de la portada: se ven los primeros 8 (con stock), en este
+                orden. Toca <strong>Nuevo</strong> en cualquier producto para agregarlo o quitarlo.{' '}
+                <strong>Para cambiar el orden, mantén presionado y arrastra</strong> cada producto (en celular, desde la columna ⠿ de la izquierda).
+              </p>
+            )}
             {filtro === 'ofertas' && (
               <p className="rounded-xl bg-primary-container/5 border border-primary-container/20 px-3.5 py-2.5 text-[13px] leading-snug">
                 <Flame className="mr-1 inline h-4 w-4 -translate-y-px text-primary-container" />
@@ -384,21 +410,36 @@ export function Productos({
                       </button>
                       <div className="flex shrink-0 items-center justify-between gap-2 sm:mt-auto sm:p-3 sm:pt-1">
                         <span className="hidden font-display font-extrabold tabular-nums sm:inline">{formatCOP(p.price).replace(' COP', '')}</span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleNuevo(p)}
+                            disabled={busy === `nuevo-${p.id}`}
+                            aria-pressed={!!p.isNewArrival}
+                            title={p.isNewArrival ? 'Quitar de Modelos nuevos' : 'Mostrar en Modelos nuevos'}
+                            className={`inline-flex h-8 w-8 justify-center sm:w-auto items-center gap-1 rounded-full sm:px-2.5 text-[12px] font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                              p.isNewArrival
+                                ? 'bg-on-surface text-white'
+                                : 'border border-black/15 text-secondary hover:border-on-surface hover:text-on-surface'
+                            }`}
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Nuevo</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => toggleOferta(p)}
                             disabled={busy === `oferta-${p.id}`}
                             aria-pressed={!!p.isFlashDeal}
                             title={p.isFlashDeal ? 'Quitar de Ofertas activas' : 'Mostrar en Ofertas activas'}
-                            className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                            className={`inline-flex h-8 w-8 justify-center sm:w-auto items-center gap-1 rounded-full sm:px-2.5 text-[12px] font-bold transition-colors disabled:opacity-50 cursor-pointer ${
                               p.isFlashDeal
                                 ? 'bg-primary-container text-white'
                                 : 'border border-black/15 text-secondary hover:border-primary-container hover:text-primary-container'
                             }`}
                           >
                             <Flame className="h-3.5 w-3.5" />
-                            Oferta
+                            <span className="hidden sm:inline">Oferta</span>
                           </button>
                           <Switch checked={activo} disabled={busy === p.id} onChange={() => toggle(p)} label={activo ? 'Ocultar de la tienda' : 'Mostrar en la tienda'} />
                         </div>
